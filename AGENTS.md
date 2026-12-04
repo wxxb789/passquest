@@ -24,3 +24,7 @@ Before adding a path, a shell invocation or any OS-specific behaviour, read
   mechanically green gate.
 - Hardware, credentials, provider access and the learner's real budget are owner inputs. Take a
   disclosed default, record it in `OPEN-QUESTIONS.md`, and say so — never invent one silently.
+- Put temporary linked worktrees under `<repo-parent>/.wt/passquest/<slug>` (or use the harness's
+  native worktree tool) and disposable scratch/repro artifacts in OS `$TEMP` (`mktemp -d` /
+  `t.TempDir()`); never create `wt-*` or `scratch-*` directories at `<repo-parent>` or a drive root,
+  and clean them up (`git worktree remove` + `git worktree prune`) when done.
