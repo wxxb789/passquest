@@ -11,7 +11,7 @@ export const CONTENT_WIDTH = Number(contentWidth);
 export const CONTENT_HEIGHT = Number(contentHeight);
 export const DEFAULT_SAMPLES = 9;
 export const DEFAULT_WARMUP = 2;
-/** One measurement plus two re-measures, the most a job re-measures inside itself: the archived comparison records' own `seconds` read 378..533 for the 69-launch job (17 jobs, Windows and macOS), one extra attempt is 40 of those launches, and the workflow's 60-minute timeout holds three attempts. */
+/** One measurement plus two re-measures, the most a job re-measures inside itself (an unreadable same-build pair and a short frame sample each cost one attempt): the archived comparison records' own `seconds` read 378..533 for the 69-launch job (17 jobs, Windows and macOS), one extra attempt is 40 of those launches, and the workflow's 60-minute timeout holds three attempts. */
 export const MAX_MEASURE_ATTEMPTS = 3;
 /** A shorter frame sample than this means the sampler never ran. */
 export const MIN_FRAME_DURATIONS = 20;
@@ -94,7 +94,10 @@ A measurement attempt whose same-build pair reads worse is discarded, not failed
 again inside the same job — fresh A, B and control launches for every metric under the same protocol,
 up to ${MAX_MEASURE_ATTEMPTS - 1} extra attempts, the same rules on every OS — and the verdict is the
 first attempt whose pair reads ok. A readable attempt's WORSE verdict is final and is never
-re-measured away; when every attempt's pair reads worse the run fails as before. Every attempt's
+re-measured away; when every attempt's pair reads worse the run fails as before. A launch
+whose page returns fewer than ${MIN_FRAME_DURATIONS} frame durations is read the same way: the attempt is not
+readable and is re-measured inside the same bound, and when every attempt's sample stays short the
+run fails with each attempt's observed count instead of lowering the minimum. Every attempt's
 numbers and why a discarded one was discarded are in the log and the record's attempts block.
 Exit codes: 0 every build, launch, guard and verdict passed, 1 a failure (the record lists it), 2
 usage.`;
@@ -422,10 +425,13 @@ export function metricRows(samples: MeasureSamples): MetricRowResult[] {
     });
 }
 
-/** One measurement attempt: its metric rows, and why its same-build pair is not readable (empty when it is). */
+/** One measurement attempt: its metric rows, why its same-build pair is not readable, and the launches whose frame sample was too short. */
 export interface MeasureAttempt {
   rows: MetricRowResult[];
+  /** Why this attempt's same-build pair is not readable (empty when it is). */
   unreadable: string[];
+  /** The launches whose page returned fewer than MIN_FRAME_DURATIONS frame durations, one `<label>: …` line each (empty when every launch supplied a sample). */
+  undersample: string[];
 }
 
 const sameBuildProblem = (name: string, verdict: Verdict): string =>
@@ -450,27 +456,43 @@ export function metricProblems(sameBuild: boolean, rows: readonly MetricRowResul
   ]);
 }
 
-export function measureAttempt(sameBuild: boolean, samples: MeasureSamples): MeasureAttempt {
+export function measureAttempt(sameBuild: boolean, samples: MeasureSamples, undersample: readonly string[] = []): MeasureAttempt {
   const rows = metricRows(samples);
-  return { rows, unreadable: sameBuildPairProblems(sameBuild, rows) };
+  return { rows, unreadable: sameBuildPairProblems(sameBuild, rows), undersample: [...undersample] };
 }
 
 /** The record's attempts block: every attempt the job made, discarded ones included, each with its rows and why it is not readable. */
 export function attemptsRecord(attempts: readonly MeasureAttempt[]): Array<{ attempt: number; readable: boolean; why: string[]; metrics: MetricRowResult[] }> {
-  return attempts.map((attempt, index) => ({ attempt: index + 1, readable: attempt.unreadable.length === 0, why: attempt.unreadable, metrics: attempt.rows }));
+  return attempts.map((attempt, index) => ({
+    attempt: index + 1,
+    readable: attempt.unreadable.length === 0 && attempt.undersample.length === 0,
+    why: [...attempt.unreadable, ...attempt.undersample],
+    metrics: attempt.rows,
+  }));
 }
 
 export type MeasureAction =
   | { action: "remeasure"; attempt: number; why: string[] }
   | { action: "verdict"; attempt: number; failures: string[] };
 
-/** Re-measure while the latest attempt's same-build pair is unreadable and attempts remain; otherwise the verdict from the latest attempt, with the failures the base tool recorded and in its own order (Q-0019-02, owner decision 2026-11-26). */
+/** The bounded failure when every attempt's frame sample stayed short: the attempt count and each attempt's observed count, so the next step is a rerun rather than a lower MIN_FRAME_DURATIONS. */
+function undersampleProblems(attempts: readonly MeasureAttempt[]): string[] {
+  const detail = attempts.map((attempt, index) => `attempt ${index + 1}: ${attempt.undersample.join("; ")}`).join(" | ");
+  return [
+    `every one of the ${attempts.length} measurement attempt(s) returned a frame sample shorter than ${MIN_FRAME_DURATIONS} durations, so no number from these attempts is readable (${detail}): the page's frame sampler did not run; re-run the job rather than lower the bound`,
+  ];
+}
+
+/** Re-measure while the latest attempt's same-build pair or frame sample is unreadable and attempts remain; otherwise the verdict from the latest attempt, with the failures the base tool recorded and in its own order (Q-0019-02, owner decision 2026-11-26). */
 export function measureAction(sameBuild: boolean, attempts: readonly MeasureAttempt[], max: number): MeasureAction {
   const last = attempts.length - 1;
   const attempt = attempts[last];
   if (attempt === undefined) throw new Error("measureAction needs at least one attempt");
-  if (attempt.unreadable.length === 0 || attempts.length >= max) return { action: "verdict", attempt: last, failures: metricProblems(sameBuild, attempt.rows) };
-  return { action: "remeasure", attempt: last, why: attempt.unreadable };
+  const short = attempt.undersample.length > 0;
+  if ((attempt.unreadable.length === 0 && !short) || attempts.length >= max) {
+    return { action: "verdict", attempt: last, failures: short ? undersampleProblems(attempts) : metricProblems(sameBuild, attempt.rows) };
+  }
+  return { action: "remeasure", attempt: last, why: [...attempt.unreadable, ...attempt.undersample] };
 }
 
 export interface GuardReading {
@@ -599,7 +621,20 @@ export interface LaunchReading {
   loaf: LoafReading | null;
 }
 
-export function readLaunch(value: unknown): { reading: LaunchReading | null; problems: string[] } {
+/** The parse of one launch's result: the reading when every field graded, every problem otherwise, and the one shortfall a re-measure can repair. */
+export interface LaunchParse {
+  reading: LaunchReading | null;
+  problems: string[];
+  /**
+   * The frame sample's observed size when that shortfall is the only problem: the page reported its
+   * window and metrics, but fewer than MIN_FRAME_DURATIONS durations (0 included: the sampler
+   * produced nothing). The caller re-measures inside the measure bound instead of failing the
+   * launch; null when any other problem is present, which no re-measure repairs.
+   */
+  framesShort: number | null;
+}
+
+export function readLaunch(value: unknown): LaunchParse {
   const problems: string[] = [];
   const engine = stringField(field(value, "engine"), "userAgent");
   if (!engine) problems.push("the page returned no navigator.userAgent");
@@ -609,7 +644,7 @@ export function readLaunch(value: unknown): { reading: LaunchReading | null; pro
   if (!viewport) problems.push("the page returned no viewport reading (want {viewport:{width,height,dpr}})");
   const guards = readGuards(value);
   const failed = guardProblems(guards);
-  if (problems.length > 0) return { reading: null, problems };
+  if (problems.length > 0) return { reading: null, problems, framesShort: null };
   if (failed.length > 0) {
     return {
       reading: {
@@ -624,6 +659,7 @@ export function readLaunch(value: unknown): { reading: LaunchReading | null; pro
         loaf: readLoaf(field(value, "loaf")),
       },
       problems: [],
+      framesShort: null,
     };
   }
   const metrics: Record<string, number> = {};
@@ -634,6 +670,7 @@ export function readLaunch(value: unknown): { reading: LaunchReading | null; pro
   }
   const durations = field(value, "durations");
   const frames: number[] = [];
+  const short = Array.isArray(durations) && durations.length < MIN_FRAME_DURATIONS ? durations.length : null;
   if (!Array.isArray(durations) || durations.length < MIN_FRAME_DURATIONS) {
     problems.push(`the page returned ${Array.isArray(durations) ? durations.length : "no"} frame duration(s), want at least ${MIN_FRAME_DURATIONS}`);
   } else {
@@ -645,7 +682,7 @@ export function readLaunch(value: unknown): { reading: LaunchReading | null; pro
       frames.push(duration);
     }
   }
-  if (problems.length > 0) return { reading: null, problems };
+  if (problems.length > 0) return { reading: null, problems, framesShort: problems.length === 1 ? short : null };
   return {
     reading: {
       engine: engine as string,
@@ -659,6 +696,7 @@ export function readLaunch(value: unknown): { reading: LaunchReading | null; pro
       loaf: readLoaf(field(value, "loaf")),
     },
     problems: [],
+    framesShort: null,
   };
 }
 
@@ -1178,6 +1216,15 @@ export function selfCheckCases(): SelfCheckCase[] {
     controlB: { m: controlB },
   });
   const flat = (value: number): number[] => Array.from({ length: 9 }, () => value);
+  /** A launch result whose only variable is its frame-sample size: everything else readLaunch grades is present. */
+  const timingLaunch = (frames: number): Record<string, unknown> => ({
+    engine: { userAgent: "ua" },
+    readyAt: 1,
+    viewport: auditedViewport,
+    guards: { visibility: "visible", ticks: 30, elapsedMs: 500 },
+    metrics: gradedMetrics(),
+    durations: Array.from({ length: frames }, () => 16.7),
+  });
   return [
     {
       name: "args: compare defaults",
@@ -1493,6 +1540,72 @@ export function selfCheckCases(): SelfCheckCase[] {
       },
     },
     {
+      name: "measure: a short frame sample re-measures inside the bound and passes on a later attempt",
+      check: () => {
+        const parsed = readLaunch(timingLaunch(MIN_FRAME_DURATIONS - 1));
+        const short = `warmup-a-0: ${parsed.problems.join("; ")}`;
+        const first = measureAttempt(false, attemptSamples(flat(100), flat(100), flat(100), flat(100)), [short]);
+        const second = measureAttempt(false, attemptSamples(flat(100), flat(100), flat(100), flat(100)));
+        const one = measureAction(false, [first], MAX_MEASURE_ATTEMPTS);
+        const two = measureAction(false, [first, second], MAX_MEASURE_ATTEMPTS);
+        return expect(
+          parsed.framesShort === MIN_FRAME_DURATIONS - 1 &&
+            first.unreadable.length === 0 &&
+            first.undersample.length === 1 &&
+            one.action === "remeasure" &&
+            one.why.some((line) => line.includes(`${MIN_FRAME_DURATIONS - 1} frame duration(s)`)) &&
+            two.action === "verdict" &&
+            two.attempt === 1 &&
+            two.failures.length === 0,
+          `one ${JSON.stringify(one)}, two ${JSON.stringify(two)}`,
+        );
+      },
+    },
+    {
+      name: "measure must fail: a frame sample short in every bounded attempt names each attempt's count",
+      check: () => {
+        const short = (index: number) =>
+          `warmup-a-0${index === 0 ? "" : `-r${index + 1}`}: the page returned ${MIN_FRAME_DURATIONS - 1} frame duration(s), want at least ${MIN_FRAME_DURATIONS}`;
+        const attempt = (index: number) => measureAttempt(false, attemptSamples(flat(100), flat(140), flat(100), flat(100)), [short(index)]);
+        const two = measureAction(false, [attempt(0), attempt(1)], MAX_MEASURE_ATTEMPTS);
+        const three = measureAction(false, [attempt(0), attempt(1), attempt(2)], MAX_MEASURE_ATTEMPTS);
+        const failure = three.action === "verdict" ? (three.failures[0] ?? "") : "";
+        return expect(
+          two.action === "remeasure" &&
+            three.action === "verdict" &&
+            three.attempt === 2 &&
+            three.failures.length === 1 &&
+            failure.includes("every one of the 3 measurement attempt(s)") &&
+            failure.includes("attempt 1:") &&
+            failure.includes("attempt 2:") &&
+            failure.includes("attempt 3:") &&
+            failure.includes(`${MIN_FRAME_DURATIONS - 1} frame duration(s)`) &&
+            !failure.includes("worse beyond noise") &&
+            !failure.includes("reports a worse head"),
+          `two ${JSON.stringify(two)}, three ${JSON.stringify(three)}`,
+        );
+      },
+    },
+    {
+      name: "measure: the attempts block records a short frame sample as unreadable with its count",
+      check: () => {
+        const short = measureAttempt(false, attemptSamples(flat(100), flat(100), flat(100), flat(100)), [
+          `warmup-a-0: the page returned ${MIN_FRAME_DURATIONS - 1} frame duration(s), want at least ${MIN_FRAME_DURATIONS}`,
+        ]);
+        const ok = measureAttempt(false, attemptSamples(flat(100), flat(100), flat(100), flat(100)));
+        const rows = attemptsRecord([short, ok]);
+        return expect(
+          rows.length === 2 &&
+            rows[0]?.readable === false &&
+            rows[0]?.why.length === 1 &&
+            (rows[0].why[0] ?? "").includes(`${MIN_FRAME_DURATIONS - 1} frame duration(s)`) &&
+            rows[1]?.readable === true &&
+            rows[1]?.why.length === 0,
+          `rows ${JSON.stringify(rows)}`,
+        );
+      },
+    },
+    {
       name: "guards must fail: a hidden page",
       check: () => {
         const problems = guardProblems({ visibility: "hidden", ticks: 30, elapsedMs: 500 });
@@ -1554,7 +1667,7 @@ export function selfCheckCases(): SelfCheckCase[] {
     {
       name: "launch must fail: a graded launch without frames",
       check: () => {
-        const { reading, problems } = readLaunch({
+        const { reading, problems, framesShort } = readLaunch({
           engine: { userAgent: "ua" },
           readyAt: 1,
           viewport: auditedViewport,
@@ -1562,7 +1675,35 @@ export function selfCheckCases(): SelfCheckCase[] {
           metrics: gradedMetrics(),
           durations: [],
         });
-        return expect(reading === null && problems.some((problem) => problem.includes("frame duration")), `reading ${JSON.stringify(reading)}, problems ${JSON.stringify(problems)}`);
+        return expect(
+          reading === null && framesShort === 0 && problems.some((problem) => problem.includes("frame duration")),
+          `reading ${JSON.stringify(reading)}, framesShort ${framesShort}, problems ${JSON.stringify(problems)}`,
+        );
+      },
+    },
+    {
+      name: "launch: a 19-of-20 frame sample is a shortfall a re-measure can repair",
+      check: () => {
+        const short = readLaunch(timingLaunch(MIN_FRAME_DURATIONS - 1));
+        const complete = readLaunch(timingLaunch(MIN_FRAME_DURATIONS));
+        return expect(
+          short.reading === null &&
+            short.framesShort === MIN_FRAME_DURATIONS - 1 &&
+            short.problems.length === 1 &&
+            (short.problems[0] ?? "").includes(`${MIN_FRAME_DURATIONS - 1} frame duration(s)`) &&
+            complete.reading !== null &&
+            complete.framesShort === null,
+          `short framesShort ${short.framesShort}, problems ${JSON.stringify(short.problems)}, complete framesShort ${complete.framesShort}, problems ${JSON.stringify(complete.problems)}`,
+        );
+      },
+    },
+    {
+      name: "launch must fail: a short frame sample beside a missing metric is not re-measurable",
+      check: () => {
+        const metrics = gradedMetrics();
+        delete metrics["coachReplyMs"];
+        const { reading, problems, framesShort } = readLaunch({ ...timingLaunch(MIN_FRAME_DURATIONS - 1), metrics });
+        return expect(reading === null && framesShort === null && problems.length === 2, `framesShort ${framesShort}, problems ${JSON.stringify(problems)}`);
       },
     },
     {
