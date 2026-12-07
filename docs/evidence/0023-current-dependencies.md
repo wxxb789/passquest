@@ -678,8 +678,10 @@ it name the run, and P6's own run ids are read back in *CI items* below.**
 
 ### What changed
 
-`git diff --stat 79c5672..HEAD` (the goal file's move counted as its delete/add pair): 22 files, 463
-insertions and 84 deletions; `git diff --check` clean.
+The code and config change is `go.mod`, `go.sum`, `agent/package.json`, `bun.lock`, `package.json`,
+`mise.toml`, `gate.yml`, `harness/lib/package.ts` and one version comment in
+`desktop/web/src/api/mygo-runtime.d.ts`; the rest of the diff is this record, the goal's move to
+`docs/goals/archive/`, and the documents the close reconciles. `git diff --check` is clean.
 
 | Set | Dependency | Old | New | Read from |
 |---|---|---|---|---|
@@ -780,10 +782,11 @@ as `typescript`'s row says. `go tool mygo version` reads `mygo 0.11.1`.
   `internal/linux/window.go` announces CSD for a hidden title bar on a compositor that does not
   decorate it. Under the CI runner's X11 (Xvfb) the Wayland-only paths are inert; the phantom-gap
   removal is not, so **the Linux `inset-right` room is expected to shrink below the 0022 record's
-  `207 px`** — that reading is re-recorded from this pull request's `desktop` job (*CI items*), and
-  the record's Windows and macOS rooms are the unchanged ones. The desktop gates assert the marker,
-  the covered controls and the drag region rather than the literal number, so a smaller room is the
-  adaptation this clause asks for, not a failing check.
+  `207 px`** — that reading is re-recorded from this pull request's `desktop` job (*CI items*); the
+  Windows room is the one measured here and is unchanged, and macOS's title-bar code is untouched,
+  so its reading is CI's too. The desktop gates assert the marker, the covered controls and the drag
+  region rather than the literal number, so a smaller Linux room is the adaptation this clause asks
+  for, not a failing check.
 - `internal/desktop/titlebar.go` and `chrome.go` therefore compiled unchanged (`go build ./...`,
   `go vet ./...`, and `internal/desktop`'s tests), and the generated client is still fresh:
   desktop-smoke's `client-fresh` case regenerated `desktop/web/src/api/mygo.ts` with `MYGO_GENERATE`
@@ -983,8 +986,8 @@ and recorded here; this machine's own `package` group stopped at its registered-
 ### Disclosures
 
 - Q-0023-06: the Pi 1.7.0 bump's exact `@aws-sdk/credential-provider-node` pin (3.972.82) sits below
-  the 1.5.2 tree's 3.972.95 for pi-ai's own tree; the bedrock runtime's nested copy is 3.972.95, so
-  nothing the app loads by another path moved back.
+  the 1.5.2 tree's 3.972.95 at the top level; the bedrock runtime's nested copy stays 3.972.95, and
+  the app never loads either — the staged bundle inlines seven packages and no `@aws-sdk/*` file.
 - Q-0023-07: the lock's registry-URL field is normalised to `""` on every entry after the feed
   resolve, with versions and integrity checksums untouched, so the lock names no internal feed.
 - The goal file is otherwise unchanged by the move, with one disclosed exception: its prerequisite

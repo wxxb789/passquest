@@ -2695,6 +2695,15 @@ Entry format:
   and the real-desktop behaviour is an owner action (the evidence record).
 - Revisit when: a first-tier OS gains a Linux desktop in the matrix, or a compositor starts
   reporting the room.
+- Revisited (2026-12-08, goal 0023 P6): MyGo moved to v0.11.1 and two of this entry's facts changed.
+  `internal/linux/titlebar.go` now sets an empty custom title, which removes GTK's
+  `MIN_TITLE_CHARS` phantom gap from the header bar, so the room's `right` reading is expected to
+  shrink from the `207 px` P5 recorded (re-read from goal 0023's `desktop` CI job). And
+  `internal/linux/app.go` no longer treats KWin under Wayland as a compositor that draws its own
+  title bar: it detects `org_kde_kwin_server_decoration_palette_manager` and gives the window GTK's
+  buttons instead, so the enforcing-compositor disclosure now covers tiling compositors (Hyprland,
+  Sway) rather than KWin, and a hidden-title-bar window announces CSD on a compositor that does not
+  decorate it. The X11 (Xvfb) path the CI jobs run is unchanged.
 
 ### Q-0022-05 — What does the machine own, and what does the manual pass own?
 - Status: decided(default taken)
@@ -3343,8 +3352,12 @@ Entry format:
   `jfreymuth/oggvorbis` 1.0.5 → 1.0.6. `purego`, `x/sys`, `x/net`, `x/text` and
   `klauspost/compress` are newest. No adaptation was needed (`gofmt`/`go vet`/`go build` clean, the
   store's and desktop's tests green, the full `core` group green), so nothing was held back; the
-  nine remaining `[newer]` rows are graph-only (P6's section). MyGo v0.11.1's title-bar contract is
-  unchanged and goal 0022's checks read the same rooms (P6's section).
+  nine remaining `[newer]` rows are graph-only (P6's section). MyGo v0.11.1 keeps the public
+  title-bar API (`TitleBarStyle`, `TitleBarHidden`/`HiddenInset`, `TitleBarHeight`) but does change
+  the Linux implementation: GTK's `MIN_TITLE_CHARS` phantom gap is removed, so the Linux
+  `inset-right` room is expected to shrink from 0022's `207 px`, and KWin under Wayland gets GTK's
+  buttons; Windows reads the same `40/0/138/40 px`, and the macOS and Linux rooms are read from
+  goal 0023's CI (P6's section, Q-0022-04's revisit).
 - Revisit when: a bump changes a behaviour the app relies on, or the module graph changes shape.
 
 ### Q-0023-02 — How are the actions pinned?
@@ -3478,8 +3491,12 @@ Entry format:
   version with a bun `overrides` entry; (C) hold the Pi bump back.
 - Default taken: (A). `bun.lock`'s top-level `@aws-sdk/credential-provider-node` entry reads
   3.972.82 (pi-ai's own tree) and the new nested
-  `@aws-sdk/client-bedrock-runtime/@aws-sdk/credential-provider-node` entry reads 3.972.95, so
-  nothing the app loads by another path moved back: the bedrock runtime still resolves 3.972.95.
+  `@aws-sdk/client-bedrock-runtime/@aws-sdk/credential-provider-node` entry reads 3.972.95, so the
+  bedrock runtime still resolves 3.972.95. The lock-level lower pin is what `openai`'s loose peer
+  range (`>=3.972.0 <4`) and pi-ai's exact dependency now select at the top level; the app never
+  loads it: the staged bundle carries seven packages (chord, pi-ai, pi-durable, pi-schema,
+  pi-telemetry, openai, partial-json) and no `@aws-sdk/*` file, and the durable host imports only
+  pi-ai's completions and Responses adapters.
   An `overrides` entry (B) would depart from the tree upstream ships and is a hand edit of a
   resolution; holding the Pi packages back (C) would keep the security fixes and the `developer`
   role fix out. Reversal: pin pi-ai back to 1.5.2 and re-resolve.
