@@ -491,7 +491,10 @@ function undersampleProblems(attempts: readonly MeasureAttempt[]): string[] {
   const lead = everyShort
     ? `every one of the ${attempts.length} measurement attempt(s) returned a frame sample shorter than ${MIN_FRAME_DURATIONS} durations`
     : `measurement attempt ${attempts.length} returned a frame sample shorter than ${MIN_FRAME_DURATIONS} durations, so the run has no readable attempt`;
-  return [`${lead} (${detail}): re-run the job rather than lower the bound`];
+  const advice = everyShort
+    ? "inspect the recorded counts and the runner's cadence rather than lowering the bound"
+    : "re-run the job rather than lowering the bound";
+  return [`${lead} (${detail}): ${advice}`];
 }
 
 /** Re-measure while the latest attempt's same-build pair or frame sample is unreadable and attempts remain; otherwise the verdict from the latest attempt, with the failures the base tool recorded and in its own order (Q-0019-02, owner decision 2026-11-26). */
@@ -632,8 +635,9 @@ export interface LaunchReading {
   loaf: LoafReading | null;
 }
 
-/** The parse of one launch's result: the reading when every field graded, every problem otherwise, and the one shortfall a re-measure can repair. */
+/** The parse of one launch's result: the reading whenever the page's identity, window and metrics graded, every problem, and the one shortfall a re-measure can repair. */
 export interface LaunchParse {
+  /** Null only when a problem leaves even the launch's identity, window or metrics unusable; a frame sample that is merely short still returns its reading, with the shortfall in framesShort. */
   reading: LaunchReading | null;
   problems: string[];
   /**
@@ -699,7 +703,7 @@ export function readLaunch(value: unknown): LaunchParse {
       problems.push(`the page returned ${durations.length} frame duration(s), want at least ${MIN_FRAME_DURATIONS}`);
     }
   }
-  if (problems.length > 0) return { reading: null, problems, framesShort: problems.length === 1 ? short : null };
+  if (problems.length > 1 || (problems.length === 1 && short === null)) return { reading: null, problems, framesShort: null };
   return {
     reading: {
       engine: engine as string,
@@ -712,8 +716,8 @@ export function readLaunch(value: unknown): LaunchParse {
       pooled: summariseFrames(frames),
       loaf: readLoaf(field(value, "loaf")),
     },
-    problems: [],
-    framesShort: null,
+    problems,
+    framesShort: short,
   };
 }
 
@@ -1716,7 +1720,7 @@ export function selfCheckCases(): SelfCheckCase[] {
           durations: [],
         });
         return expect(
-          reading === null && framesShort === 0 && problems.some((problem) => problem.includes("frame duration")),
+          reading !== null && reading.pooled === null && framesShort === 0 && problems.some((problem) => problem.includes("frame duration")),
           `reading ${JSON.stringify(reading)}, framesShort ${framesShort}, problems ${JSON.stringify(problems)}`,
         );
       },
@@ -1727,7 +1731,8 @@ export function selfCheckCases(): SelfCheckCase[] {
         const short = readLaunch(timingLaunch(MIN_FRAME_DURATIONS - 1));
         const complete = readLaunch(timingLaunch(MIN_FRAME_DURATIONS));
         return expect(
-          short.reading === null &&
+          short.reading !== null &&
+            short.reading.pooled?.count === MIN_FRAME_DURATIONS - 1 &&
             short.framesShort === MIN_FRAME_DURATIONS - 1 &&
             short.problems.length === 1 &&
             (short.problems[0] ?? "").includes(`${MIN_FRAME_DURATIONS - 1} frame duration(s)`) &&

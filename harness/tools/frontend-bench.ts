@@ -23,11 +23,9 @@ import {
   PREPARE_GUARDS_WHY,
   prepareScript,
   READY_METRIC,
-  readGuards,
   readLaunch,
   readLoaf,
   readShotLaunch,
-  readViewport,
   readVisualAllowlist,
   recordShapeProblems,
   selfCheckCases,
@@ -284,29 +282,7 @@ function guardsSummary(run: Run): { rule: string; checked: number; failed: numbe
 function graded(run: Run, started: Started, strict: boolean, undersample: string[]): { reading: LaunchReading; metrics: Record<string, number> } | null {
   const label = started.row.label;
   const { reading, problems, framesShort } = readLaunch(started.launched.value);
-  if (framesShort !== null) {
-    const message = `${label}: ${problems.join("; ")}`;
-    started.row.engine = stringField(field(started.launched.value, "engine"), "userAgent") ?? "";
-    started.row.guards = readGuards(started.launched.value);
-    started.row.loaf = loafTotals(readLoaf(field(started.launched.value, "loaf")));
-    countGuard(run, label, started.row.guards, strict);
-    const viewportMessages = viewportProblems(label, readViewport(started.launched.value));
-    if (viewportMessages.length > 0) {
-      started.row.result = "failed";
-      for (const viewportMessage of viewportMessages) {
-        if (strict) fail(run, viewportMessage);
-        else say(`${viewportMessage} (discarded warm-up)`);
-      }
-      printTail(started.launched);
-      return null;
-    }
-    started.row.result = "undersampled";
-    undersample.push(message);
-    say(`${message}: the frame sample is short, so this attempt is not readable and is re-measured inside the bound`);
-    printTail(started.launched);
-    return null;
-  }
-  if (problems.length > 0 || !reading) {
+  if (!reading) {
     fail(run, `${label}: ${problems.join("; ")}`);
     started.row.result = "failed";
     printTail(started.launched);
@@ -334,6 +310,13 @@ function graded(run: Run, started: Started, strict: boolean, undersample: string
       if (strict) fail(run, message);
       else say(`${message} (discarded warm-up)`);
     }
+    return null;
+  }
+  if (framesShort !== null) {
+    started.row.result = "undersampled";
+    undersample.push(`${label}: ${problems.join("; ")}`);
+    say(`${label}: ${problems.join("; ")}: the frame sample is short, so this attempt is not readable and is re-measured inside the bound`);
+    printTail(started.launched);
     return null;
   }
   started.row.result = "ok";
@@ -573,6 +556,7 @@ async function runCompare(options: BenchOptions): Promise<number> {
   const engines: Record<string, string> = {};
   const attempts: MeasureAttempt[] = [];
   let verdictAttempt = 0;
+  let verdictShort = false;
   let verdictPooled: Record<"a" | "b" | "controlA" | "controlB", number[]> = { a: [], b: [], controlA: [], controlB: [] };
   let verdictFailures: string[] = [];
   const shots: Record<"a" | "b" | "controlA" | "controlB", Record<string, ShotRecord>> = { a: {}, b: {}, controlA: {}, controlB: {} };
@@ -671,7 +655,8 @@ async function runCompare(options: BenchOptions): Promise<number> {
         continue;
       }
       verdictAttempt = action.attempt;
-      verdictPooled = pooled;
+      verdictShort = attempt.undersample.length > 0;
+      verdictPooled = verdictShort ? { a: [], b: [], controlA: [], controlB: [] } : pooled;
       verdictFailures = action.failures;
       const pair = run.sameBuild ? "same-build pair" : "same-build control pair";
       const why =
@@ -679,7 +664,7 @@ async function runCompare(options: BenchOptions): Promise<number> {
           ? "its frame sample stayed short"
           : attempt.unreadable.length === 0
             ? `its ${pair} reads ok`
-            : `every attempt's ${pair} read worse`;
+            : `its ${pair} reads worse`;
       say(`measurement attempt ${attemptIndex + 1}/${MAX_MEASURE_ATTEMPTS}: the verdict is taken from this attempt (${why})`);
       break;
     }
@@ -749,11 +734,10 @@ async function runCompare(options: BenchOptions): Promise<number> {
       else fail(run, `tree ${key} (${run[key].display}) carries the capture hook but a shot launch reported it unbound`);
     }
 
-    const shortVerdict = (attempts[verdictAttempt]?.undersample.length ?? 0) > 0;
-    if (shortVerdict) {
-      note(run, "the verdict attempt's frame sample stayed short: its rows stay in the attempts block and the top-level metrics block is empty, so no partial number reads as the comparison's own");
+    if (verdictShort) {
+      note(run, "the verdict attempt's frame sample stayed short: its rows stay in the attempts block, and the top-level metrics and frames.pooled blocks are empty, so no partial number reads as the comparison's own");
     }
-    const metrics = shortVerdict ? [] : attempts[verdictAttempt]?.rows ?? [];
+    const metrics = verdictShort ? [] : attempts[verdictAttempt]?.rows ?? [];
     for (const message of verdictFailures) fail(run, message);
 
     const shotsMeasured = shotState.a === "captured" && shotState.b === "captured";
