@@ -97,12 +97,12 @@ yet; a skip that hides a real surface is a harness defect.
   `macos-26` (alternating 2 warm-ups + 9 launches per build per metric in visible 1280×800 windows,
   recording user agent and visibility guard) against a noise floor of
   `max(5 ms, 5 % of base median, larger control-pair IQR)` (or `max(5 %, 5 ms)` without a control
-  pair). If the same-build control pair reads worse, or a launch in a measurement attempt returns
-  fewer than 20 frame durations (the sampler never ran for that attempt), the job discards that attempt and
-  re-measures up to twice (3 attempts max within the 60-minute timeout); if every attempt's frame
-  sample stays short the job fails naming the attempt count and each attempt's observed count, never
-  by lowering the minimum. A readable attempt's `WORSE` verdict is final, and all attempts stay in
-  the log and record's `attempts` block. It compares 7 shot states
+  pair). If the same-build control pair reads worse, or a warm-up or measured launch returns fewer
+  than 20 frame durations (too few frames to grade), the job discards that attempt and re-measures
+  up to twice (3 attempts max within the 60-minute timeout); a readable attempt's `WORSE` verdict is
+  final, and all attempts stay in the log and record's `attempts` block. If the attempt that would
+  supply the verdict has a short sample, the job fails naming each attempt's outcome and observed
+  count, never by lowering the minimum. It compares 7 shot states
   (`today`, `today-dark`, `sheet-open`, `practice-independent`, `feedback-coach`, `settings-row`,
   `report`) with `--mygo-titlebar-*` / `:root[data-titlebar]` metadata and OS/branch-scoped
   `harness/frontend-visual-allow.json` filtering (Q-0022-06). Linux runs `--smoke` (renders the 7
