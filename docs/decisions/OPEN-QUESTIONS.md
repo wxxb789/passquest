@@ -3265,6 +3265,11 @@ Entry format:
   serves 1.5.2 for all six and `@earendil-works/pi-ai@1.6.0` still answers E404 (the six listing
   lines and the 404 are in goal 0023's evidence record). Item 2 of goal 0023 stays open with the
   re-run recipe, and this entry's revisit trigger did not fire.
+- Revisited (2026-12-08): the trigger fired. All six `@earendil-works` entries now serve **1.7.0**
+  (`npm view <pkg> version` and `dist-tags.latest`, through the corporate feed), so goal 0023's P6
+  moved the four direct pins together and re-resolved the lock (six 1.7.0 entries, no registry URL;
+  the listing and the lock diff are in the P6 section of goal 0023's record). The Pi bump this entry
+  deferred is merged with goal 0023.
 
 ### Q-0021-08 — What do the fakes prove, and what only the owner can?
 - Status: decided(default taken)
@@ -3317,6 +3322,17 @@ Entry format:
   upstream) — not taken on the docs-only record step; a scratch copy of the tree ran the recipe and
   moved exactly that row (`go.mod` line 28 and two `go.sum` lines), leaving the ten graph-only rows.
   It stays open for the goal's next module step (the goal-0023 record's open rows).
+- Outcome (2026-12-08, P6): the recipe ran once more and moved every `require` row the proxy serves
+  newer — `github.com/egoist/mygo` 0.10.0 → 0.11.1, `modernc.org/sqlite` 1.63.0 → 1.64.0,
+  `modernc.org/libc` 1.82.13 → 1.83.0, `modernc.org/memory` 1.13.0 → 1.13.1 (P5's open row),
+  `golang.org/x/crypto` 0.59.0 → 0.60.0, `github.com/ncruces/go-strftime` 1.1.0 → 1.2.0 and
+  `github.com/ulikunitz/xz` 0.5.17 → 0.5.18; `libc`'s requirement carried `cc/v4` 4.35.0 → 4.36.0,
+  `ccgo/v4` 4.39.3 → 4.39.5 and `goabi0` 0.2.1 → 0.2.2, and MyGo's own requirement moved
+  `jfreymuth/oggvorbis` 1.0.5 → 1.0.6. `purego`, `x/sys`, `x/net`, `x/text` and
+  `klauspost/compress` are newest. No adaptation was needed (`gofmt`/`go vet`/`go build` clean, the
+  store's and desktop's tests green, the full `core` group green), so nothing was held back; the
+  nine remaining `[newer]` rows are graph-only (P6's section). MyGo v0.11.1's title-bar contract is
+  unchanged and goal 0022's checks read the same rooms (P6's section).
 - Revisit when: a bump changes a behaviour the app relies on, or the module graph changes shape.
 
 ### Q-0023-02 — How are the actions pinned?
@@ -3364,6 +3380,14 @@ Entry format:
   0023's item 2 therefore stays open; re-run by cutting the Pi branch from `main` again and
   repeating the six lines — only all six at >= 1.6.0 opens the bump path (four pins together, the
   lock re-resolved from the feed, the before/after request-body dumps).
+- Outcome (2026-12-08, P6): the bump path opened. All six entries read 1.7.0 through the configured
+  feed (P6's six lines), the four exact pins moved together from 1.5.2 to 1.7.0, and `bun install`
+  re-resolved the lock from the feed: six `@earendil-works` entries at 1.7.0, `@google/genai`
+  2.21.0 → 3.6.1 and `openai` 7.19.0 → 7.59.0 following `pi-ai`, and one topology change disclosed
+  as Q-0023-06. Bun wrote each entry's resolved tarball URL into the lock, which this repository's
+  rule forbids; the URL fields were normalised to `""` with versions and checksums untouched and
+  `bun install --frozen-lockfile` read `no changes` (Q-0023-07). Telemetry stays a transitive
+  package and no host names it.
 - Revisit when: the feed serves >= 1.6.0 for all six entries, or the feed owner reports it will not.
 
 ### Q-0023-04 — How is the system-role change shown?
@@ -3387,6 +3411,15 @@ Entry format:
   there is no bumped tree to compare against and this step takes no dump. When the feed opens the
   bump path, that step takes the `before/` dump on the pre-bump tree and the `after/` dump on the
   bumped tree.
+- Outcome (2026-12-08, P6): recorded, both formats, four files. Chat Completions bodies are
+  identical before and after; the Responses bodies differ only by `"status":"completed"` on
+  replayed `function_call` items (pi-ai 1.6.1's `prefix_mismatch` fix). The system role did not move:
+  `messages[0]` and the Responses `input[0]` read `role: "system"` in both runs, no item carries
+  `developer` (0/25 requests in both), and no body carries `instructions`. The reason is in the
+  tree: `agent/durable-host.mjs:262` declares `reasoning: false`, and pi-ai computes the system
+  item's role as `model.reasoning && compat.supportsDeveloperRole ? "developer" : "system"` in both
+  versions — the detection moved (1.6.0's changelog), the expression did not. No adaptation was
+  needed; the agent smoke's 488 assertions are equal before and after.
 - Revisit when: the feed opens the bump path, or a host's request shape changes.
 
 ### Q-0023-05 — What does a dependency left in place have to carry?
@@ -3410,5 +3443,47 @@ Entry format:
   `setup-bun` read *already newest*; and the one row the inventory found after P1 —
   `modernc.org/memory`, a `require` with a newer served release — reads *served, not taken* with the
   recipe probe, as an open row rather than a silent omission.
+- Outcome (2026-12-08, P6): the final inventory is P6's table. Every row carries its listing and
+  date; the moved Go rows name the proxy, the Pi row names the six feed lines, the toolchain rows
+  name `mise ls-remote` and `nodejs.org/dist/index.json`, and the action rows name
+  `releases/latest`. Rows left in place: Go 1.27.4, Bun 1.4.5 (both newest), `typescript` 7.0.2
+  (newest stable; only a beta is newer), `purego`, `x/sys`, `x/net`, `x/text`, `compress` (no
+  `[newer]` marker), the five action majors (newest) and the nine graph-only rows (their `go mod
+  why` reasons). `@types/bun` moved 1.4.4 → 1.4.5 when the feed published it, and Node moved
+  26.13.1 → 26.14.0, the newest 26 LTS.
 - Revisit when: the inventory is re-read at the goal's close.
+
+### Q-0023-06 — The Pi 1.7.0 bump pins one transitive package lower than the lock held
+- Status: decided(default taken)
+- Context: the goal's constraints say never to move a package to an older version than the lock
+  holds, but `@earendil-works/pi-ai@1.7.0` declares `"@aws-sdk/credential-provider-node": "3.972.82"`
+  as an exact dependency, where the 1.5.2 tree resolved 3.972.95 through a range.
+- Options considered: (A) let the lock take upstream's exact pin and record it; (B) override the
+  version with a bun `overrides` entry; (C) hold the Pi bump back.
+- Default taken: (A). `bun.lock`'s top-level `@aws-sdk/credential-provider-node` entry reads
+  3.972.82 (pi-ai's own tree) and the new nested
+  `@aws-sdk/client-bedrock-runtime/@aws-sdk/credential-provider-node` entry reads 3.972.95, so
+  nothing the app loads by another path moved back: the bedrock runtime still resolves 3.972.95.
+  An `overrides` entry (B) would depart from the tree upstream ships and is a hand edit of a
+  resolution; holding the Pi packages back (C) would keep the security fixes and the `developer`
+  role fix out. Reversal: pin pi-ai back to 1.5.2 and re-resolve.
+- Revisit when: pi-ai's next release raises the pin, or a provider path breaks on 3.972.82.
+
+### Q-0023-07 — The lock keeps no registry URL after the Pi resolve
+- Status: decided(default taken)
+- Context: bun 1.4.5 wrote each package's resolved tarball URL into `bun.lock` on the re-resolve
+  (118 entries; the feed's host in most, `ms-feed-25.pkgs.visualstudio.com` in some), while the
+  lock's entries were `""` before and the repository's own bump commit says the lock names no
+  internal feed, because GitHub-hosted runners install from it with no feed configuration.
+- Options considered: (A) normalise every entry's URL field back to `""`, keeping versions and
+  `sha512` checksums as the feed resolved them, then prove `bun install --frozen-lockfile` still
+  reads no changes; (B) commit the feed URLs; (C) switch the registry and re-resolve.
+- Default taken: (A). `grep -cE 'https?://' bun.lock` reads `0` after the normalisation (it read
+  `118` before), `bun install --frozen-lockfile` reads `Checked 99 installs across 118 packages (no
+  changes)`, and the diff names only the version rows above. The versions and checksums came from
+  the feed; only the location hint is gone, which is what the "default registry" entry means. (B)
+  would break every runner's install; (C) is forbidden. CI's three-OS installs are the proof that
+  the checksums match what the runners' registry serves. Reversal: `git checkout` the old lock.
+- Revisit when: bun stops writing the empty form, or a locked checksum disagrees with a runner's
+  registry.
 

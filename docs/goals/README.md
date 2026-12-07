@@ -1,6 +1,6 @@
 # Development goals
 
-Work through these **one at a time**, in numeric order, accepting an earlier outcome before beginning a dependent goal. Goals are user-observable advances, **not** architecture-layer tickets or a promise of elapsed-time completion. Default sizing target is one meaningful feedback window of approximately 12 working hours (not a deadline). Goals 0001–0017 and 0019–0022 are done and archived; 0018 is parked until the owner has a Developer ID (its experiment and evidence are merged); 0023 is ready and carries 0021's Pi bump. A new goal is added here as provisional and refined against accumulated evidence *before* activation. Completed goals can be archived in `docs/goals/archive/` without renumbering historical goals.
+Work through these **one at a time**, in numeric order, accepting an earlier outcome before beginning a dependent goal. Goals are user-observable advances, **not** architecture-layer tickets or a promise of elapsed-time completion. Default sizing target is one meaningful feedback window of approximately 12 working hours (not a deadline). Goals 0001–0017 and 0019–0023 are done and archived; 0018 is parked until the owner has a Developer ID (its experiment and evidence are merged). A new goal is added here as provisional and refined against accumulated evidence *before* activation. Completed goals can be archived in `docs/goals/archive/` without renumbering historical goals.
 
 | Goal | State | Prerequisite | Intended value |
 |---|---|---|---|
@@ -26,7 +26,7 @@ Work through these **one at a time**, in numeric order, accepting an earlier out
 | [0020 — The command line keeps the learner's data where the window does, and the package runs on Node 26](./archive/0020-cli-data-and-runtime.md) | Done | None | The CLI defaults to the window's per-user database, the installed binary runs AI commands on the package's own hosts and runtime, and the package, toolchain and CI move to Node 26 LTS. |
 | [0021 — Model features work with an OpenAI Responses endpoint, on current Pi packages](./archive/0021-responses-api.md) | Done (item 5 moved to 0023) | None | Accept Responses endpoints alongside chat completions for every model feature, and move the Pi packages to the newest release the corporate feed serves (at least 1.6.0). |
 | [0022 — The window's title bar belongs to the Pass Quest interface](./archive/0022-integrated-title-bar.md) | Done | 0019 — modern frontend | Replace the system caption with a title area the page draws in the Stage design on all three platforms, with every title-bar behaviour intact. |
-| [0023 — Every dependency is on its newest served release](./0023-current-dependencies.md) | Ready | None | Move Go modules, npm packages (including the Pi packages, at least 1.6.0, once the corporate feed serves them), toolchains and GitHub Actions to their newest served releases with no behaviour change. |
+| [0023 — Every dependency is on its newest served release](./archive/0023-current-dependencies.md) | Done | None | Move Go modules, npm packages (including the Pi packages, at least 1.6.0, once the corporate feed serves them), toolchains and GitHub Actions to their newest served releases with no behaviour change. |
 
 ## Constraints
 

@@ -593,7 +593,7 @@ ubuntu self-test jobs were read from the run's per-job logs. Item 5 is pending P
 ## Close (2026-11-26)
 
 The owner moved item 5 (the Pi packages) out of this goal on 2026-11-26: it is item 2 of goal
-[0023](../goals/0023-current-dependencies.md), which upgrades every dependency. The corporate feed still
+[0023](../goals/archive/0023-current-dependencies.md), which upgrades every dependency. The corporate feed still
 served `@earendil-works/pi-ai` up to 1.5.2 that day (`npm view @earendil-works/pi-ai versions`). Items
 1–4 and 6 are merged (P1 #58, P2 #62, P3 #65, P4 #70), and the Responses support they add shipped in
 v0.15.2 (tag commit `e0a3cd4`). The goal closes on them and moves to the archive.
