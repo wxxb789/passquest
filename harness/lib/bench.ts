@@ -97,9 +97,9 @@ first attempt whose pair reads ok. A readable attempt's WORSE verdict is final a
 re-measured away; when every attempt's pair reads worse the run fails as before. A warm-up or
 measured launch whose page returns fewer than ${MIN_FRAME_DURATIONS} frame durations is read the same way:
 the attempt is not readable and is re-measured inside the same bound, and when no attempt supplies
-a complete sample the run fails with each attempt's outcome and observed count instead of lowering
-the minimum. Every attempt's numbers and why a discarded one was discarded are in the log and the
-record's attempts block.
+a complete sample for the verdict the run fails with each attempt's outcome and observed count
+instead of lowering the minimum. Every attempt's numbers and why a discarded one was discarded are
+in the log and the record's attempts block.
 Exit codes: 0 every build, launch, guard and verdict passed, 1 a failure (the record lists it), 2
 usage.`;
 
@@ -1631,6 +1631,44 @@ export function selfCheckCases(): SelfCheckCase[] {
       },
     },
     {
+      name: "measure must fail: an earlier short attempt never hides the final attempt's worse pair",
+      check: () => {
+        const short = measureAttempt(false, attemptSamples(flat(100), flat(100), flat(100), flat(100)), [
+          `sample-a-0: the page returned ${MIN_FRAME_DURATIONS - 1} frame duration(s), want at least ${MIN_FRAME_DURATIONS}`,
+        ]);
+        const worse = () => measureAttempt(false, attemptSamples(flat(100), flat(140), flat(100), flat(140)));
+        const action = measureAction(false, [short, worse(), worse()], MAX_MEASURE_ATTEMPTS);
+        return expect(
+          action.action === "verdict" &&
+            action.attempt === 2 &&
+            action.failures.some((line) => line.includes("metric m is worse beyond noise")) &&
+            !action.failures.some((line) => line.includes("frame sample shorter")),
+          `action ${JSON.stringify(action)}`,
+        );
+      },
+    },
+    {
+      name: "measure must fail: a short frame sample and a worse pair in one attempt keep both reasons",
+      check: () => {
+        const both = measureAttempt(false, attemptSamples(flat(100), flat(100), flat(100), flat(140)), [
+          `sample-a-3: the page returned ${MIN_FRAME_DURATIONS - 1} frame duration(s), want at least ${MIN_FRAME_DURATIONS}`,
+        ]);
+        const one = measureAction(false, [both], MAX_MEASURE_ATTEMPTS);
+        const bounded = measureAction(false, [both, both, both], MAX_MEASURE_ATTEMPTS);
+        return expect(
+          one.action === "remeasure" &&
+            one.why.length === 2 &&
+            one.why.some((line) => line.includes(`${MIN_FRAME_DURATIONS - 1} frame duration(s)`)) &&
+            one.why.some((line) => line.includes("same-build control pair of m reports a worse head")) &&
+            bounded.action === "verdict" &&
+            bounded.failures.length === 1 &&
+            (bounded.failures[0] ?? "").includes(`${MIN_FRAME_DURATIONS - 1} frame duration(s)`) &&
+            (bounded.failures[0] ?? "").includes("its same-build pair read worse in 1 row(s)"),
+          `one ${JSON.stringify(one)}, bounded ${JSON.stringify(bounded)}`,
+        );
+      },
+    },
+    {
       name: "measure: the attempts block records a short frame sample as unreadable with its count",
       check: () => {
         const short = measureAttempt(false, attemptSamples(flat(100), flat(100), flat(100), flat(100)), [
@@ -1759,6 +1797,16 @@ export function selfCheckCases(): SelfCheckCase[] {
         const { reading, problems, framesShort } = readLaunch({ ...timingLaunch(MIN_FRAME_DURATIONS - 1), durations });
         return expect(
           reading === null && framesShort === null && problems.length === 1 && (problems[0] ?? "").includes("not a finite, non-negative number"),
+          `framesShort ${framesShort}, problems ${JSON.stringify(problems)}`,
+        );
+      },
+    },
+    {
+      name: "launch must fail: a frame sample that is not an array is not re-measurable",
+      check: () => {
+        const { reading, problems, framesShort } = readLaunch({ ...timingLaunch(0), durations: "19" });
+        return expect(
+          reading === null && framesShort === null && problems.some((problem) => problem.includes("no frame duration(s)")),
           `framesShort ${framesShort}, problems ${JSON.stringify(problems)}`,
         );
       },

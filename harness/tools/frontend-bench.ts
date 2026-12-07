@@ -787,7 +787,7 @@ async function runCompare(options: BenchOptions): Promise<number> {
         control: run.sameBuild
           ? "a and b are the same commit: the comparison above is the same-build pair"
           : `two interleaved sets of ${options.samples} launches of the B build, after the comparison phase`,
-        attempts: `up to ${MAX_MEASURE_ATTEMPTS} measurement attempts, fresh A, B and control launches per attempt, the same rules on every OS: an attempt whose same-build pair reads worse, or whose page returned fewer than ${MIN_FRAME_DURATIONS} frame durations, is discarded and measured again, the verdict is the first attempt whose pair reads ok and whose every launch supplied a sample, and a readable attempt's WORSE verdict is final; when no attempt supplies a complete sample the run fails naming each attempt's outcome and observed count (Q-0019-02, owner decision 2026-11-26)`,
+        attempts: `up to ${MAX_MEASURE_ATTEMPTS} measurement attempts, fresh A, B and control launches per attempt, the same rules on every OS: an attempt whose same-build pair reads worse, or whose page returned fewer than ${MIN_FRAME_DURATIONS} frame durations, is discarded and measured again, the verdict is the first attempt whose pair reads ok and whose every launch supplied a sample, and a readable attempt's WORSE verdict is final; when the attempt that would supply the verdict stays short the run fails naming each attempt's outcome and observed count (Q-0019-02, owner decision 2026-11-26)`,
         verdict: VERDICT_RULE,
         guards: `${GUARD_RULE}; a launch whose guard fails records no sample; ${PREPARE_GUARDS_WHY}`,
         metrics: METRIC_NOTES,
@@ -811,7 +811,7 @@ async function runCompare(options: BenchOptions): Promise<number> {
         max: MAX_MEASURE_ATTEMPTS,
         used: attempts.length,
         verdict: verdictAttempt + 1,
-        why: "the verdict is taken from the first measurement attempt whose same-build pair reads ok and whose launches all supplied a frame sample; an attempt whose pair reads worse, or whose page returned fewer than MIN_FRAME_DURATIONS frame durations, is discarded and measured again, up to the bound, every attempt's numbers and short count stay below, and frames.pooled is the verdict attempt's own (Q-0019-02, owner decision 2026-11-26)",
+        why: `the verdict is taken from the first measurement attempt whose same-build pair reads ok and whose launches all supplied a frame sample; an attempt whose pair reads worse, or whose page returned fewer than ${MIN_FRAME_DURATIONS} frame durations, is discarded and measured again, up to the bound, every attempt's numbers and short count stay below, and frames.pooled is the verdict attempt's own -- empty, like metrics, when that attempt's frame sample stayed short (Q-0019-02, owner decision 2026-11-26)`,
         rows: attemptsRecord(attempts),
       },
       trees: {
