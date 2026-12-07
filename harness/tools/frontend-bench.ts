@@ -140,7 +140,7 @@ interface LaunchRow {
   /** The room this launch's window read (a shot launch only): what the hidden desktop-smoke launch is compared against. */
   titlebar: TitlebarReading | null;
   error: string;
-  /** "undersampled": the page returned fewer than MIN_FRAME_DURATIONS frame durations, so this attempt is not readable and is re-measured inside the bound. */
+  /** "undersampled": the page returned fewer than MIN_FRAME_DURATIONS frame durations, so this attempt is not readable. */
   result: "ok" | "guard-failed" | "undersampled" | "failed" | "no result";
 }
 
@@ -315,7 +315,7 @@ function graded(run: Run, started: Started, strict: boolean, undersample: string
   if (framesShort !== null) {
     started.row.result = "undersampled";
     undersample.push(`${label}: ${problems.join("; ")}`);
-    say(`${label}: ${problems.join("; ")}: the frame sample is short, so this attempt is not readable and is re-measured inside the bound`);
+    say(`${label}: ${problems.join("; ")}: the frame sample is short, so this attempt is not readable`);
     printTail(started.launched);
     return null;
   }
