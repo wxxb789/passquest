@@ -513,6 +513,9 @@ Entry format:
 - Revisited (2026-11-26): goal 0023 re-checked the feed — the four direct `@earendil-works` pins'
   newest served release is still 1.5.2, so no pin moved and the 2026-11-18 *Updated* line still
   reads; the store location and the reversal are unchanged.
+- Revisited (2026-12-08, goal 0023 P6): the feed serves 1.7.0 for all six entries and the four
+  direct pins moved together, so the hosted-packages sentence now reads 1.7.0; the store location
+  (a separate SQLite file, never the application database) and the reversal are unchanged.
 
 ### Q-0006-03 — How is one run paused, resumed and cancelled across processes?
 - Status: decided(default taken)
@@ -1562,6 +1565,15 @@ Entry format:
   "Revisit when" clause — Node 22 is still in maintenance until 2027-04-30.
 - Revisit when: Node 22 leaves support, another target's pin is added, or the owner decides a system
   Node is required.
+- Revisited (2026-12-08, goal 0023 P6): the pin is now **Node 26.14.0** (2026-11-30, `"lts":
+  "Lithium"`), with the release's `SHASUMS256.txt` SHA-256s
+  `9d71dc178e15eb59247e7acfc863b1ad501d0c8feffbec81ff775d43cfb0e8f1` (linux-x64.tar.xz),
+  `3a86e25cddbf8d669289f91130c59ba6b0d4a0f4726a5a1d85f26ea50806920c` (win-x64.zip),
+  `1c65aaa7d4f1a86e3448f09c536ea45f6e23e2ef472390eee080e9a8deb9a1fe` (darwin-arm64.tar.gz) and
+  `beb83702da2b17cef03a9b714ece776ccdc4cc424c21d6403e4f5d12d9a74ce8` (darwin-x64.tar.gz) — read
+  from that file and recorded in the 0023 P6
+  record. The shape, the reversal, `PASSQUEST_NODE`'s precedence and the package gate's five-source
+  check are unchanged.
 
 ### Q-0013-04 — Where does the packaged app keep its data?
 - Status: decided(default taken)
@@ -2683,6 +2695,16 @@ Entry format:
   and the real-desktop behaviour is an owner action (the evidence record).
 - Revisit when: a first-tier OS gains a Linux desktop in the matrix, or a compositor starts
   reporting the room.
+- Revisited (2026-12-08, goal 0023 P6): MyGo moved to v0.11.1 and two of this entry's facts changed.
+  `internal/linux/titlebar.go` now sets an empty custom title, which removes GTK's
+  `MIN_TITLE_CHARS` phantom gap from the header bar, so the room's `right` reading is expected to
+  shrink from the `207 px` P5 recorded (re-read from goal 0023's `desktop` CI job). And
+  `internal/linux/app.go` no longer treats KWin under Wayland as a compositor that draws its own
+  title bar: it detects `org_kde_kwin_server_decoration_palette_manager` and gives the window GTK's
+  buttons instead, so the enforcing-compositor disclosure now covers tiling compositors (Hyprland,
+  Sway) rather than KWin, and a hidden-title-bar window announces CSD on a compositor that does not
+  decorate it. Under the X11 (Xvfb) path the CI jobs run, those Wayland compositor paths are
+  inert; only the custom-title gap removal above applies.
 
 ### Q-0022-05 — What does the machine own, and what does the manual pass own?
 - Status: decided(default taken)
@@ -3265,6 +3287,11 @@ Entry format:
   serves 1.5.2 for all six and `@earendil-works/pi-ai@1.6.0` still answers E404 (the six listing
   lines and the 404 are in goal 0023's evidence record). Item 2 of goal 0023 stays open with the
   re-run recipe, and this entry's revisit trigger did not fire.
+- Revisited (2026-12-08): the trigger fired. All six `@earendil-works` entries now serve **1.7.0**
+  (`npm view <pkg> version` and `dist-tags.latest`, through the corporate feed), so goal 0023's P6
+  moved the four direct pins together and re-resolved the lock (six 1.7.0 entries, no registry URL;
+  the listing and the lock diff are in the P6 section of goal 0023's record). The Pi bump this entry
+  deferred is merged with goal 0023.
 
 ### Q-0021-08 — What do the fakes prove, and what only the owner can?
 - Status: decided(default taken)
@@ -3317,6 +3344,21 @@ Entry format:
   upstream) — not taken on the docs-only record step; a scratch copy of the tree ran the recipe and
   moved exactly that row (`go.mod` line 28 and two `go.sum` lines), leaving the ten graph-only rows.
   It stays open for the goal's next module step (the goal-0023 record's open rows).
+- Outcome (2026-12-08, P6): the recipe ran once more and moved every `require` row the proxy serves
+  newer — `github.com/egoist/mygo` 0.10.0 → 0.11.1, `modernc.org/sqlite` 1.63.0 → 1.64.0,
+  `modernc.org/libc` 1.82.13 → 1.83.0, `modernc.org/memory` 1.13.0 → 1.13.1 (P5's open row),
+  `golang.org/x/crypto` 0.59.0 → 0.60.0, `github.com/ncruces/go-strftime` 1.1.0 → 1.2.0 and
+  `github.com/ulikunitz/xz` 0.5.17 → 0.5.18; `libc`'s requirement carried `cc/v4` 4.35.0 → 4.36.0,
+  `ccgo/v4` 4.39.3 → 4.39.5 and `goabi0` 0.2.1 → 0.2.2, and MyGo's own requirement moved
+  `jfreymuth/oggvorbis` 1.0.5 → 1.0.6. `purego`, `x/sys`, `x/net`, `x/text` and
+  `klauspost/compress` are newest. No adaptation was needed (`gofmt`/`go vet`/`go build` clean, the
+  store's and desktop's tests green, the full `core` group green), so nothing was held back; the
+  nine remaining `[newer]` rows are graph-only (P6's section). MyGo v0.11.1 keeps the public
+  title-bar API (`TitleBarStyle`, `TitleBarHidden`/`HiddenInset`, `TitleBarHeight`) but does change
+  the Linux implementation: GTK's `MIN_TITLE_CHARS` phantom gap is removed, so the Linux
+  `inset-right` room is expected to shrink from 0022's `207 px`, and KWin under Wayland gets GTK's
+  buttons; Windows reads the same `40/0/138/40 px`, and the macOS and Linux rooms are read from
+  goal 0023's CI (P6's section, Q-0022-04's revisit).
 - Revisit when: a bump changes a behaviour the app relies on, or the module graph changes shape.
 
 ### Q-0023-02 — How are the actions pinned?
@@ -3364,6 +3406,14 @@ Entry format:
   0023's item 2 therefore stays open; re-run by cutting the Pi branch from `main` again and
   repeating the six lines — only all six at >= 1.6.0 opens the bump path (four pins together, the
   lock re-resolved from the feed, the before/after request-body dumps).
+- Outcome (2026-12-08, P6): the bump path opened. All six entries read 1.7.0 through the configured
+  feed (P6's six lines), the four exact pins moved together from 1.5.2 to 1.7.0, and `bun install`
+  re-resolved the lock from the feed: six `@earendil-works` entries at 1.7.0, `@google/genai`
+  2.21.0 → 3.6.1 and `openai` 7.19.0 → 7.59.0 following `pi-ai`, and one topology change disclosed
+  as Q-0023-06. Bun wrote each entry's resolved tarball URL into the lock, which this repository's
+  rule forbids; the URL fields were normalised to `""` with versions and checksums untouched and
+  `bun install --frozen-lockfile` read `no changes` (Q-0023-07). Telemetry stays a transitive
+  package and no host names it.
 - Revisit when: the feed serves >= 1.6.0 for all six entries, or the feed owner reports it will not.
 
 ### Q-0023-04 — How is the system-role change shown?
@@ -3387,6 +3437,19 @@ Entry format:
   there is no bumped tree to compare against and this step takes no dump. When the feed opens the
   bump path, that step takes the `before/` dump on the pre-bump tree and the `after/` dump on the
   bumped tree.
+- Outcome (2026-12-08, P6): recorded, both formats, four files. Chat Completions bodies are
+  identical before and after; the Responses bodies differ only by `"status":"completed"` on
+  replayed `function_call` items (pi-ai 1.6.1's `prefix_mismatch` fix). The system role did not move:
+  `messages[0]` and the Responses `input[0]` read `role: "system"` in both runs, no item in any of
+  the eight files carries `developer` (25/25 system items in `staged-bundle-responses.json` in both
+  runs, and 25/25 before against 24/24 after in `source-host-responses.json`, whose request count
+  moved by one), and no body carries `instructions`. The reason is in the tree:
+  `agent/durable-host.mjs:262` declares `reasoning: false` and `:267-268` declares `compat: {
+  supportsDeveloperRole: false, … }`, which pi-ai reads before its own detection; pi-ai computes the
+  system item's role as `model.reasoning && compat.supportsDeveloperRole ? "developer" : "system"`
+  in both versions — the detection moved (1.6.0's changelog), the expression did not, and the host's
+  own `false` keeps `system` either way. No adaptation was needed; the agent smoke's 488 assertions
+  are equal before and after.
 - Revisit when: the feed opens the bump path, or a host's request shape changes.
 
 ### Q-0023-05 — What does a dependency left in place have to carry?
@@ -3410,5 +3473,55 @@ Entry format:
   `setup-bun` read *already newest*; and the one row the inventory found after P1 —
   `modernc.org/memory`, a `require` with a newer served release — reads *served, not taken* with the
   recipe probe, as an open row rather than a silent omission.
+- Outcome (2026-12-08, P6): the final inventory is P6's table. Every row carries its listing and
+  date; the moved Go rows name the proxy, the Pi row names the six feed lines, the toolchain rows
+  name `mise ls-remote` and `nodejs.org/dist/index.json`, and the action rows name
+  `releases/latest`. Rows left in place: Go 1.27.4, Bun 1.4.5 (both newest), `typescript` 7.0.2
+  (newest stable; only a beta is newer), the 13 unchanged `go.mod` requires (`purego`, `x/sys` and
+  the eleven indirects with no `[newer]` marker), all six action majors (newest) and the nine
+  graph-only rows (their `go mod why` reasons). `@types/bun` moved 1.4.4 → 1.4.5 when the feed
+  published it, and Node moved 26.13.1 → 26.14.0, the newest 26 LTS.
 - Revisit when: the inventory is re-read at the goal's close.
+
+### Q-0023-06 — The Pi 1.7.0 bump pins one transitive package lower than the lock held
+- Status: decided(default taken)
+- Context: the goal's constraints say never to move a package to an older version than the lock
+  holds, but `@earendil-works/pi-ai@1.7.0` declares `"@aws-sdk/credential-provider-node": "3.972.82"`
+  as an exact dependency, where the 1.5.2 tree resolved 3.972.95 through a range.
+- Options considered: (A) let the lock take upstream's exact pin and record it; (B) override the
+  version with a bun `overrides` entry; (C) hold the Pi bump back.
+- Default taken: (A). `bun.lock`'s top-level `@aws-sdk/credential-provider-node` entry reads
+  3.972.82 (pi-ai's own tree) and the new nested
+  `@aws-sdk/client-bedrock-runtime/@aws-sdk/credential-provider-node` entry reads 3.972.95, so the
+  bedrock runtime still resolves 3.972.95. The lock-level lower pin is what `openai`'s loose peer
+  range (`>=3.972.0 <4`) and pi-ai's exact dependency now select at the top level; the app never
+  loads it: the staged bundle carries seven packages (chord, pi-ai, pi-durable, pi-schema,
+  pi-telemetry, openai, partial-json) and no `@aws-sdk/*` file, and the durable host imports only
+  pi-ai's completions and Responses adapters.
+  An `overrides` entry (B) would depart from the tree upstream ships and is a hand edit of a
+  resolution; holding the Pi packages back (C) would keep the security fixes and the `developer`
+  role fix out. Reversal: pin pi-ai back to 1.5.2 and re-resolve.
+- Revisit when: pi-ai's next release raises the pin, or a provider path breaks on 3.972.82.
+
+### Q-0023-07 — The lock keeps no registry URL after the Pi resolve
+- Status: decided(default taken)
+- Context: bun 1.4.5 wrote each package's resolved tarball URL into `bun.lock` on the re-resolve
+  (118 entries; the feed's host in most, `ms-feed-25.pkgs.visualstudio.com` in some), while the
+  lock's entries were `""` before and the repository's own bump commit says the lock names no
+  internal feed, because GitHub-hosted runners install from it with no feed configuration.
+- Options considered: (A) normalise every entry's URL field back to `""`, keeping versions and
+  integrity checksums as the feed resolved them, then prove `bun install --frozen-lockfile` still
+  reads no changes; (B) commit the feed URLs; (C) switch the registry and re-resolve.
+- Default taken: (A). `grep -cE 'https?://' bun.lock` reads `0` after the normalisation (it read
+  `118` before), `bun install --frozen-lockfile` reads `Checked 99 installs across 118 packages (no
+  changes)`, and the diff names only the version rows above. The versions and integrity checksums
+  came from the feed (117 entries `sha512-…` and one, `@aws-sdk/credential-provider-node@3.972.82`,
+  `sha1-…` because that version's feed metadata carried only `dist.shasum`); only the location hint
+  is gone, which is what the "default registry" entry means. (B) would break every runner's install;
+  (C) is forbidden. CI's three-OS installs are the proof that the checksums match what the runners'
+  registry serves. The local frozen check read the already-installed tree (`no changes`), so a
+  cold-cache install on a runner is the first end-to-end download and integrity check; the `sha1`
+  entry is verified there too. Reversal: `git checkout` the old lock.
+- Revisit when: bun stops writing the empty form, or a locked checksum disagrees with a runner's
+  registry.
 

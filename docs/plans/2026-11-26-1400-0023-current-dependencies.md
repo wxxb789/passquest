@@ -1,6 +1,6 @@
 # 0023 — Every dependency is on its newest served release: increment plan
 
-Contract: [`../goals/0023-current-dependencies.md`](../goals/0023-current-dependencies.md).
+Contract: [`../goals/archive/0023-current-dependencies.md`](../goals/archive/0023-current-dependencies.md).
 Conventions: [`../conventions.md`](../conventions.md). Harness: [`../harness.md`](../harness.md).
 Cross-platform rules: [`../cross-platform.md`](../cross-platform.md).
 Decisions: [`../decisions/OPEN-QUESTIONS.md`](../decisions/OPEN-QUESTIONS.md) — Q-0021-07 holds the Pi

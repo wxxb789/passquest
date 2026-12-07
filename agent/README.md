@@ -77,8 +77,8 @@ while AnkiConnect is an HTTP endpoint. It is a bounded transport, not an Anki cl
 ## `durable-host.mjs` — the Pi Durable study brief
 
 `durable-host.mjs` is the goal-0006 runtime for one bounded multi-step task. It uses
-`@earendil-works/pi-durable` 1.5.2, `@earendil-works/pi-ai` 1.5.2, `@earendil-works/chord` 1.5.2 and
-`@earendil-works/pi-schema` 1.5.2, opened over a separate SQLite file (`openNodeSqliteStorage`). The
+`@earendil-works/pi-durable` 1.7.0, `@earendil-works/pi-ai` 1.7.0, `@earendil-works/chord` 1.7.0 and
+`@earendil-works/pi-schema` 1.7.0, opened over a separate SQLite file (`openNodeSqliteStorage`). The
 application database is never opened by this process.
 
 Modes: `start`, `resume`, `status`, `transcript`.

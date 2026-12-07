@@ -1,6 +1,6 @@
 /**
  * Stages the resources a package carries (goal 0013 P2; goal 0016 P1): the
- * agent hosts, the pinned Node 26.13.1 LTS runtime and the app icon. A host that
+ * agent hosts, the pinned Node 26.14.0 LTS runtime and the app icon. A host that
  * imports a package is staged as one self-contained ESM bundle built from a
  * generated entry; a host that imports nothing but `node:` built-ins is
  * copied byte-identically. No package carries node_modules: what the app does
@@ -63,7 +63,7 @@ export const AGENT_DIR = "agent";
 const CACHE_DIR = "build/package-cache";
 
 /** The Node runtime every package carries. */
-export const NODE_VERSION = "26.13.1";
+export const NODE_VERSION = "26.14.0";
 
 const PLATFORMS = ["win32", "darwin", "linux"] as const;
 const ARCHS = ["x64", "arm64"] as const;
@@ -136,33 +136,33 @@ export const NODE_PINS: readonly NodePin[] = [
   {
     platform: "win32",
     arch: "x64",
-    archive: "node-v26.13.1-win-x64.zip",
-    sha256: "e2edda75bfb089654705cf65a13b58933bfd5f57148e8ebda916f58a2474f1f7",
-    member: "node-v26.13.1-win-x64/node.exe",
+    archive: "node-v26.14.0-win-x64.zip",
+    sha256: "3a86e25cddbf8d669289f91130c59ba6b0d4a0f4726a5a1d85f26ea50806920c",
+    member: "node-v26.14.0-win-x64/node.exe",
     path: "node/node.exe",
   },
   {
     platform: "darwin",
     arch: "arm64",
-    archive: "node-v26.13.1-darwin-arm64.tar.gz",
-    sha256: "aec2514ea1ceb2ba52455e9ec65986f6749a06dd759e5db2a72e6889668c9735",
-    member: "node-v26.13.1-darwin-arm64/bin/node",
+    archive: "node-v26.14.0-darwin-arm64.tar.gz",
+    sha256: "1c65aaa7d4f1a86e3448f09c536ea45f6e23e2ef472390eee080e9a8deb9a1fe",
+    member: "node-v26.14.0-darwin-arm64/bin/node",
     path: "node/bin/node",
   },
   {
     platform: "darwin",
     arch: "x64",
-    archive: "node-v26.13.1-darwin-x64.tar.gz",
-    sha256: "82bb96078a24ca50b9c9a38f2379e6be6d87171fcd400fc14c8934b3bce96e2f",
-    member: "node-v26.13.1-darwin-x64/bin/node",
+    archive: "node-v26.14.0-darwin-x64.tar.gz",
+    sha256: "beb83702da2b17cef03a9b714ece776ccdc4cc424c21d6403e4f5d12d9a74ce8",
+    member: "node-v26.14.0-darwin-x64/bin/node",
     path: "node/bin/node",
   },
   {
     platform: "linux",
     arch: "x64",
-    archive: "node-v26.13.1-linux-x64.tar.xz",
-    sha256: "5c063e46bab0fbc1c17cc445d7ff129cbdcd0471be6ed83b6ab864f8143bc864",
-    member: "node-v26.13.1-linux-x64/bin/node",
+    archive: "node-v26.14.0-linux-x64.tar.xz",
+    sha256: "9d71dc178e15eb59247e7acfc863b1ad501d0c8feffbec81ff775d43cfb0e8f1",
+    member: "node-v26.14.0-linux-x64/bin/node",
     path: "node/bin/node",
   },
 ];

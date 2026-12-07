@@ -1,7 +1,7 @@
 # 0023 — Every dependency is on its newest served release
 
 **State:** Ready (defined 2026-11-26)
-**Prerequisite:** None. It takes over item 5 of [0021](./archive/0021-responses-api.md), which the owner moved here on 2026-11-26. Do not run it at the same time as another goal that changes the package build or the lockfile on one tree.
+**Prerequisite:** None. It takes over item 5 of [0021](./0021-responses-api.md), which the owner moved here on 2026-11-26. Do not run it at the same time as another goal that changes the package build or the lockfile on one tree.
 
 ## Larger purpose
 
