@@ -892,6 +892,7 @@ Run on this machine, Windows 11, 2026-12-08, in this order, each after the last 
 | `mise exec -- bun run gate --group package` | **FAIL on this machine's own registered install, before any assertion**: `installing the package failed: windows: com.github.wxxb789.passquest is already registered with InstallLocation C:\Users\lhan\AppData\Local\Programs\Pass Quest — a real install outside this run's temp tree (…); uninstall it first`. The build half succeeded: `✓ Built Pass Quest 0.15.2 in 1m 37s` with `pass-quest-setup-0.15.2-amd64.exe 31.3 MB` (mygo build) / `32.8 MB` (package dir). The gate's guard is doing its job; the owner's installed app was left alone, and the three-OS `package` jobs are the run that asserts (see *Known limits*). |
 | `bun install --frozen-lockfile` (after the URL normalisation) | `Checked 99 installs across 118 packages (no changes)` |
 | `go tool mygo version` | `mygo 0.11.1` |
+| `mise exec -- bun run gate --group self-test` | PASS — `187 cases (18 must pass), 26/26 gates` in 1033.9s (P5's run read the same 187 (18) and 26/26) |
 
 ### CI items — this pull request's run
 
