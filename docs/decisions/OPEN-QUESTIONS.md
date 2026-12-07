@@ -513,6 +513,9 @@ Entry format:
 - Revisited (2026-11-26): goal 0023 re-checked the feed — the four direct `@earendil-works` pins'
   newest served release is still 1.5.2, so no pin moved and the 2026-11-18 *Updated* line still
   reads; the store location and the reversal are unchanged.
+- Revisited (2026-12-08, goal 0023 P6): the feed serves 1.7.0 for all six entries and the four
+  direct pins moved together, so the hosted-packages sentence now reads 1.7.0; the store location
+  (a separate SQLite file, never the application database) and the reversal are unchanged.
 
 ### Q-0006-03 — How is one run paused, resumed and cancelled across processes?
 - Status: decided(default taken)
@@ -1562,6 +1565,15 @@ Entry format:
   "Revisit when" clause — Node 22 is still in maintenance until 2027-04-30.
 - Revisit when: Node 22 leaves support, another target's pin is added, or the owner decides a system
   Node is required.
+- Revisited (2026-12-08, goal 0023 P6): the pin is now **Node 26.14.0** (2026-11-30, `"lts":
+  "Lithium"`), with the release's `SHASUMS256.txt` SHA-256s
+  `9d71dc178e15eb59247e7acfc863b1ad501d0c8feffbec81ff775d43cfb0e8f1` (linux-x64.tar.xz),
+  `3a86e25cddbf8d669289f91130c59ba6b0d4a0f4726a5a1d85f26ea50806920c` (win-x64.zip),
+  `1c65aaa7d4f1a86e3448f09c536ea45f6e23e2ef472390eee080e9a8deb9a1fe` (darwin-arm64.tar.gz) and
+  `beb83702da2b17cef03a9b714ece776ccdc4cc424c21d6403e4f5d12d9a74ce8` (darwin-x64.tar.gz) — read
+  from that file and recorded in the 0023 P6
+  record. The shape, the reversal, `PASSQUEST_NODE`'s precedence and the package gate's five-source
+  check are unchanged.
 
 ### Q-0013-04 — Where does the packaged app keep its data?
 - Status: decided(default taken)
@@ -3414,12 +3426,16 @@ Entry format:
 - Outcome (2026-12-08, P6): recorded, both formats, four files. Chat Completions bodies are
   identical before and after; the Responses bodies differ only by `"status":"completed"` on
   replayed `function_call` items (pi-ai 1.6.1's `prefix_mismatch` fix). The system role did not move:
-  `messages[0]` and the Responses `input[0]` read `role: "system"` in both runs, no item carries
-  `developer` (0/25 requests in both), and no body carries `instructions`. The reason is in the
-  tree: `agent/durable-host.mjs:262` declares `reasoning: false`, and pi-ai computes the system
-  item's role as `model.reasoning && compat.supportsDeveloperRole ? "developer" : "system"` in both
-  versions — the detection moved (1.6.0's changelog), the expression did not. No adaptation was
-  needed; the agent smoke's 488 assertions are equal before and after.
+  `messages[0]` and the Responses `input[0]` read `role: "system"` in both runs, no item in any of
+  the eight files carries `developer` (25/25 system items in `staged-bundle-responses.json` in both
+  runs, and 25/25 before against 24/24 after in `source-host-responses.json`, whose request count
+  moved by one), and no body carries `instructions`. The reason is in the tree:
+  `agent/durable-host.mjs:262` declares `reasoning: false` and `:267-268` declares `compat: {
+  supportsDeveloperRole: false, … }`, which pi-ai reads before its own detection; pi-ai computes the
+  system item's role as `model.reasoning && compat.supportsDeveloperRole ? "developer" : "system"`
+  in both versions — the detection moved (1.6.0's changelog), the expression did not, and the host's
+  own `false` keeps `system` either way. No adaptation was needed; the agent smoke's 488 assertions
+  are equal before and after.
 - Revisit when: the feed opens the bump path, or a host's request shape changes.
 
 ### Q-0023-05 — What does a dependency left in place have to carry?
@@ -3476,14 +3492,16 @@ Entry format:
   lock's entries were `""` before and the repository's own bump commit says the lock names no
   internal feed, because GitHub-hosted runners install from it with no feed configuration.
 - Options considered: (A) normalise every entry's URL field back to `""`, keeping versions and
-  `sha512` checksums as the feed resolved them, then prove `bun install --frozen-lockfile` still
+  integrity checksums as the feed resolved them, then prove `bun install --frozen-lockfile` still
   reads no changes; (B) commit the feed URLs; (C) switch the registry and re-resolve.
 - Default taken: (A). `grep -cE 'https?://' bun.lock` reads `0` after the normalisation (it read
   `118` before), `bun install --frozen-lockfile` reads `Checked 99 installs across 118 packages (no
-  changes)`, and the diff names only the version rows above. The versions and checksums came from
-  the feed; only the location hint is gone, which is what the "default registry" entry means. (B)
-  would break every runner's install; (C) is forbidden. CI's three-OS installs are the proof that
-  the checksums match what the runners' registry serves. Reversal: `git checkout` the old lock.
+  changes)`, and the diff names only the version rows above. The versions and integrity checksums
+  came from the feed (117 entries `sha512-…` and one, `@aws-sdk/credential-provider-node@3.972.82`,
+  `sha1-…` because that version's feed metadata carried only `dist.shasum`); only the location hint
+  is gone, which is what the "default registry" entry means. (B) would break every runner's install;
+  (C) is forbidden. CI's three-OS installs are the proof that the checksums match what the runners'
+  registry serves. Reversal: `git checkout` the old lock.
 - Revisit when: bun stops writing the empty form, or a locked checksum disagrees with a runner's
   registry.
 

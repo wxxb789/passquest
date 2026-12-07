@@ -3,7 +3,7 @@
 //
 // The npm package `mygo-runtime` is not a dependency: its functions are thin wrappers over
 // `window.mygo`, so ./client.ts imports ./mygo.ts for its types only (the import is erased by the
-// bundler) and calls `window.mygo` directly. These declarations mirror mygo-runtime v0.10.0
+// bundler) and calls `window.mygo` directly. These declarations mirror mygo-runtime v0.11.1
 // (packages/runtime/src/index.ts in github.com/egoist/mygo).
 
 interface MygoRuntime {

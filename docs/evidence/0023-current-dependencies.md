@@ -678,13 +678,15 @@ it name the run, and P6's own run ids are read back in *CI items* below.**
 
 ### What changed
 
-`git diff --stat` on this branch: 18 files, 81 insertions and 81 deletions plus the goal file's move
-to `docs/goals/archive/`; `git diff --check` clean.
+`git diff --stat 79c5672..HEAD` (the goal file's move counted as its delete/add pair): 22 files, 463
+insertions and 84 deletions; `git diff --check` clean.
 
 | Set | Dependency | Old | New | Read from |
 |---|---|---|---|---|
 | Go modules | `github.com/egoist/mygo` (direct, `tool`) | v0.10.0 | **v0.11.1** | `go list -m -u all`; the proxy's `@latest` (`v0.11.1`, 2026-12-02T01:40:15Z) |
 | Go modules | `modernc.org/sqlite` (direct) | v1.63.0 | **v1.64.0** | the same listing |
+| Go modules | `github.com/ebitengine/purego` (direct) | v0.11.3 | v0.11.3 | the same listing (no `[newer]` marker): already newest |
+| Go modules | `golang.org/x/sys` (direct) | v0.50.0 | v0.50.0 | the same listing (no `[newer]` marker): already newest |
 | Go modules | `modernc.org/libc` (indirect) | v1.82.13 | **v1.83.0** | the same listing |
 | Go modules | `modernc.org/memory` (indirect; P5's open row) | v1.13.0 | **v1.13.1** | the same listing |
 | Go modules | `golang.org/x/crypto` (indirect) | v0.59.0 | **v0.60.0** | the same listing |
@@ -695,6 +697,7 @@ to `docs/goals/archive/`; `git diff --check` clean.
 | npm packages | `@earendil-works/chord`, `pi-ai`, `pi-durable`, `pi-schema` (exact pins) and the transitive `pi-codemode`, `pi-telemetry` | 1.5.2 | **1.7.0** | the feed's six `npm view <pkg> version` lines and `dist-tags.latest` below |
 | npm packages | `@google/genai` (transitive of `pi-ai`) | 2.21.0 | **3.6.1** | pi-ai 1.7.0's own pinned dependency; resolved from the feed |
 | npm packages | `openai` (transitive of `pi-ai`) | 7.19.0 | **7.59.0** | the same |
+| npm packages | `@aws-sdk/credential-provider-node` (top level; `pi-ai`'s exact pin) | 3.972.95 | **3.972.82** | `bun.lock`; the bedrock runtime keeps 3.972.95 in a nested entry (Q-0023-06) |
 | npm packages | `@types/bun` and `bun-types` (root dev, `^1.4.4` → `^1.4.5`) | 1.4.4 | **1.4.5** | the feed's `@types/bun` `dist-tags.latest` |
 | npm packages | `typescript` (root dev) | 7.0.2 | 7.0.2 | the feed's `dist-tags`: `latest` 7.0.2, only `beta` newer |
 | Toolchains | Node | 26.13.1 | **26.14.0** | `nodejs.org/dist/index.json`: `v26.14.0 2026-11-30 Lithium`, the newest 26 LTS |
@@ -730,10 +733,30 @@ The nine rows are P1's ten minus `github.com/jfreymuth/oggvorbis`, which MyGo v0
 requirement moved to v1.0.6 (`go list -m all | grep jfreymuth` reads `github.com/jfreymuth/oggvorbis
 v1.0.6`); each row's `go mod why -m` reason is P1's, still true (six chains through a dependency's
 test packages, three `(main module does not need module …)`). No `require` line names any of them, so
-Q-0023-05 keeps them graph-only. The direct four and the remaining indirects carry no `[newer]`
-marker: `purego v0.11.3`, `x/sys v0.50.0`, `x/net v0.63.0`, `x/text v0.44.0`,
-`klauspost/compress v1.20.5`, `google/uuid v1.6.0`, `mattn/go-isatty v0.0.24`, `bigfft`, `rpm
-v0.3.4`, `mathutil v1.7.1`.
+Q-0023-05 keeps them graph-only. The remaining `require` lines carry no `[newer]` marker and stay for
+their own reasons: `purego v0.11.3` and `x/sys v0.50.0` (direct, newest), `x/net v0.63.0`,
+`x/text v0.44.0`, `klauspost/compress v1.20.5`, `google/uuid v1.6.0`, `mattn/go-isatty v0.0.24`,
+`go.digitalxero.dev/rpm v0.3.4`, `remyoudompheng/bigfft` and `modernc.org/mathutil v1.7.1`
+(indirect, newest) and `ProtonMail/go-crypto`, `cloudflare/circl`, `dustin/go-humanize`,
+`ncruces/go-strftime` and `ulikunitz/xz` (indirect; the last two took their newer releases above,
+the first three are already newest). `go.mod`'s `go 1.27.4` directive and the
+`tool github.com/egoist/mygo/cmd/mygo` line are unchanged.
+
+**Upstream notes that matter, and what was read.** `modernc.org/sqlite` v1.64.0's `CHANGELOG.md`
+(published in the module) lists a connection close finalizing open statements, `Rows.Scan` on Go
+1.27 no longer boxing numbers, faster scanning, prepared statements no longer taking lookaside
+memory, and the opt-in `vfs/xts`/`Locker` additions: the first four change performance or a
+direct-driver path `database/sql` never takes, the last two are opt-in, and the store's DSN,
+`SetMaxOpenConns(1)` and interleaving tests are unchanged (the `core` group's `go test` is the
+check). Pi's notes are the 1.6.0/1.6.1/1.7.0 changelog entries quoted in this section; 1.7.0 adds
+image APIs, catalog entries and cache changes this host does not use. The goal text's `undici`
+security updates are not observable in this tree: `bun.lock` carries no `undici` package before or
+after (only `undici-types` and `openai`'s optional peer), and Node 26.14.0 supplies `fetch` itself.
+Node 26.14.0's own release notes were not read; it is the next 26 LTS patch (`"lts": "Lithium"`,
+2026-11-30), and the package gate's pinned-archive check and the three-OS smokes are the
+verification. MyGo's v0.11.0 notes and the v0.11 migration guide were read: their native-UI
+breaking changes (list emphasis, `Element.Key` order, `AutoFocus`'s options) do not apply to a
+window whose page is a web view, and the title-bar changes are the Linux ones above.
 
 ### MyGo v0.11.1 and goal 0022's title-bar contract
 
@@ -746,7 +769,21 @@ as `typescript`'s row says. `go tool mygo version` reads `mygo 0.11.1`.
   `cmp.Or(w.opts.TitleBarHeight, captionHeight)`, `internal/linux/titlebar.go:111` still sizes the
   GTK bar from it), and the hidden-title-bar bridge (`bridge.go` `sendTitleBar`) present. What
   `WindowOptions` gained is additive: `Position *Point` and `ConsumeActivationClick bool`, plus doc
-  changes to `CornerRadius`; `TitleBarStyle`'s own doc comment is byte-identical.
+  changes to `CornerRadius`; the `type TitleBarStyle string` block is byte-identical.
+- Linux is where the implementation did move, and the goal's "hidden-title-bar contract" clause is
+  about exactly this. `internal/linux/titlebar.go` v0.11.1 adds
+  `gtkHeaderBarSetCustomTitle(bar, gtkBoxNew(0, 0))`: GTK's title box always asks room for five
+  characters (GTK's `MIN_TITLE_CHARS`) even with no title, and the page, told the bar's room, kept
+  clear of that invisible gap before the buttons. `internal/linux/app.go` now treats KWin under
+  Wayland as a decorator that draws **GTK's** buttons (`onKWin` via
+  `org_kde_kwin_server_decoration_palette_manager`, so `compositorDecorates` is false there), and
+  `internal/linux/window.go` announces CSD for a hidden title bar on a compositor that does not
+  decorate it. Under the CI runner's X11 (Xvfb) the Wayland-only paths are inert; the phantom-gap
+  removal is not, so **the Linux `inset-right` room is expected to shrink below the 0022 record's
+  `207 px`** — that reading is re-recorded from this pull request's `desktop` job (*CI items*), and
+  the record's Windows and macOS rooms are the unchanged ones. The desktop gates assert the marker,
+  the covered controls and the drag region rather than the literal number, so a smaller room is the
+  adaptation this clause asks for, not a failing check.
 - `internal/desktop/titlebar.go` and `chrome.go` therefore compiled unchanged (`go build ./...`,
   `go vet ./...`, and `internal/desktop`'s tests), and the generated client is still fresh:
   desktop-smoke's `client-fresh` case regenerated `desktop/web/src/api/mygo.ts` with `MYGO_GENERATE`
@@ -788,13 +825,17 @@ deletions, every moved row quoted in the table above, plus the new nested
 entry (Q-0023-06).
 
 **The lock names no registry.** The first resolve wrote bun's resolved tarball URLs into every one of
-the 118 package entries (`grep -cE 'https?://' bun.lock` → `118`), most pointing at the feed. That
+the 118 registry entries (`grep -cE 'https?://' bun.lock` → `118`; the file's 119 entry lines are
+those plus the one workspace entry), most pointing at the feed. That
 would leave a lock a GitHub runner cannot install from, and this repository's own rule (the MyGo/Pi
 1.5.2 bump's commit message: "the entries stay `\"\"`, the default registry, so the lock names no
 internal feed") forbids it. The URL field of every entry was normalised back to `""` — versions and
-`sha512` checksums untouched — and `bun install --frozen-lockfile` then read
+integrity checksums untouched (`grep -c '"sha512-'` → `117`, `grep -c '"sha1-'` → `1`: the
+`@aws-sdk/credential-provider-node@3.972.82` entry, whose feed metadata supplied `dist.shasum` and no
+`dist.integrity`) — and `bun install --frozen-lockfile` then read
 `Checked 99 installs across 118 packages (no changes)`, so the lock still resolves exactly. Disclosed
-as Q-0023-07; the three-OS CI installs from the runners' default registry with these checksums.
+as Q-0023-07; the three-OS CI installs from the runners' default registry with these checksums, the
+`sha1` entry included.
 
 ### The request bodies before and after (Done-when 2)
 
@@ -813,15 +854,20 @@ is in *Local checks*), and each wrote the four files `source-host-chat.json`,
 
 The system-role question, precisely: **the role did not move**, and the bodies carry no `developer`
 role before or after. Before, `messages[0]` reads `{"role":"system","content":"<passquest-agent-rules>\n…"}`;
-after, the same. In the Responses files, the untyped message items read `role: "system"` at 25/25
-requests in both runs (25 system + 25 user items), a `jq` count of `role == "developer"` items reads
-`0` in both, and no body carries `instructions`. The upstream change is real but does not reach this
-host: pi-ai 1.6.0's changelog says "`openai-completions` now sends system messages of **reasoning
-models** … with the `developer` role only to `api.openai.com`; all other hosts … get `system`", while
-`agent/durable-host.mjs:262` declares `reasoning: false` for its model, and both versions compute
+after, the same. Every untyped message item in every Responses request reads `role: "system"` (25
+of 25 in `staged-bundle-responses.json` in both runs; 25/25 before and 24/24 after in
+`source-host-responses.json`, whose request count moved by one as the row above says), a `jq` count of
+`role == "developer"` items reads `0` in all eight files, and no body carries `instructions`. The
+upstream change is real but does not reach this host, for two reasons in the tree: pi-ai 1.6.0's
+changelog says "`openai-completions` now sends system messages of **reasoning models** … with the
+`developer` role only to `api.openai.com`; all other hosts … get `system`", while
+`agent/durable-host.mjs:262` declares `reasoning: false` and `:267-268` declares `compat: {
+supportsDeveloperRole: false, … }`, which pi-ai reads before its own detection
+(`model.compat.supportsDeveloperRole ?? detected.supportsDeveloperRole`). Both versions compute
 `instructionRole = model.reasoning && compat.supportsDeveloperRole ? "developer" : "system"` — the
 detection moved (`supportsDeveloperRole: isOpenRouterDeveloperRoleModel || (!isNonStandard &&
-!isOpenRouter)` at 1.5.2 vs `isOpenAI` at 1.7.0), the expression did not.
+!isOpenRouter)` at 1.5.2 vs `isOpenAI` at 1.7.0), the expression did not, and this host's own
+`false` would keep `system` either way.
 
 The one body field that moved comes from pi-ai 1.6.1, quoted from the same changelog: "Fixed GPT-6.2
 dropping earlier reasoning as `prefix_mismatch` … because replayed tool calls lacked the
@@ -838,7 +884,9 @@ behaviour this app observes. The one-request difference in the source-host respo
 known run-to-run count (P3's own run recorded 24/24/25/25 and P5's 100 provider requests; the two
 passes here read 25→24 and 25→25 under the same assertions), not a body change: aligning the
 sequences after masking nonces and the `status` field leaves `before[4]` without a counterpart and
-every other request identical.
+every other request identical. The four dump runs' totals are 100 (before) and 99 (after) provider
+requests; the `core` group's own agent-smoke run after these dumps read 100 again, so the field moves
+with the machine, not with the pins.
 
 Telemetry stays off: no host under `agent/` names `pi-telemetry`, and the lock keeps it a transitive
 dependency (`"@earendil-works/pi-telemetry": ["@earendil-works/pi-telemetry@1.7.0", "", {}, "sha512-…"]`,
@@ -889,7 +937,7 @@ Run on this machine, Windows 11, 2026-12-08, in this order, each after the last 
 | the same with `after\` | PASS — `488 assertions … 99 provider requests … bundle 1913215 bytes with 7 inlined packages` |
 | `desktop-smoke` (own run, not the group's) | PASS — `584 assertions over 15 scenarios; boot: room 40/0/138/40 px, marker true; … titlebar: 880x600 room 40/0/138/40 px x14 at 14 stops, marker 14/14` |
 | `desktop-ux` (own run) | PASS — `192 audits over 24 states × 4 modes × 2 sizes, 19 probes, 84 focus checks, 0 allowed, 5816 ms in audits, 154s, backdrop rows required, titlebar: room 40/0/138/40 px x192 at 192/192 audits, marker 192/192, drag samples 10944 counted, skipped modal-layer 3648, probe 8,20` |
-| `mise exec -- bun run gate --group package` | **FAIL on this machine's own registered install, before any assertion**: `installing the package failed: windows: com.github.wxxb789.passquest is already registered with InstallLocation C:\Users\lhan\AppData\Local\Programs\Pass Quest — a real install outside this run's temp tree (…); uninstall it first`. The build half succeeded: `✓ Built Pass Quest 0.15.2 in 1m 37s` with `pass-quest-setup-0.15.2-amd64.exe 31.3 MB` (mygo build) / `32.8 MB` (package dir). The gate's guard is doing its job; the owner's installed app was left alone, and the three-OS `package` jobs are the run that asserts (see *Known limits*). |
+| `mise exec -- bun run gate --group package` | **FAIL on this machine's own registered install, before any assertion**: `installing the package failed: windows: com.github.wxxb789.passquest is already registered with InstallLocation C:\Users\<user>\AppData\Local\Programs\Pass Quest — a real install outside this run's temp tree (…); uninstall it first`. The build half succeeded: `✓ Built Pass Quest 0.15.2 in 1m 37s` with `pass-quest-setup-0.15.2-amd64.exe 31.3 MB` (mygo build) / `32.8 MB` (package dir). The gate's guard is doing its job; the owner's installed app was left alone, and the three-OS `package` jobs are the run that asserts (see *Known limits*). |
 | `bun install --frozen-lockfile` (after the URL normalisation) | `Checked 99 installs across 118 packages (no changes)` |
 | `go tool mygo version` | `mygo 0.11.1` |
 | `mise exec -- bun run gate --group self-test` | PASS — `187 cases (18 must pass), 26/26 gates` in 1033.9s (P5's run read the same 187 (18) and 26/26) |
@@ -938,7 +986,11 @@ and recorded here; this machine's own `package` group stopped at its registered-
   the 1.5.2 tree's 3.972.95 for pi-ai's own tree; the bedrock runtime's nested copy is 3.972.95, so
   nothing the app loads by another path moved back.
 - Q-0023-07: the lock's registry-URL field is normalised to `""` on every entry after the feed
-  resolve, with versions and checksums untouched, so the lock names no internal feed.
+  resolve, with versions and integrity checksums untouched, so the lock names no internal feed.
+- The goal file is otherwise unchanged by the move, with one disclosed exception: its prerequisite
+  sentence linked 0021 as `./archive/0021-responses-api.md` from `docs/goals/`, and now names
+  `./0021-responses-api.md` from `docs/goals/archive/`. The alternative was a broken `docs-links`
+  reading; the archived 0021 goal's own link to 0023 needed the same one-line treatment.
 
 ### Known limits
 
@@ -951,7 +1003,12 @@ and recorded here; this machine's own `package` group stopped at its registered-
 - The request-body comparison is a harness stub's record, not a provider's: a real endpoint's answer
   to the added `status` field is untested (Q-0021-08's standing limit).
 - One request of the source-host responses pass differed between the two dump runs (25 vs 24); the
-  bundle pass under the same code made 25 both times and both runs' assertion counts are equal.
+  bundle pass under the same code made 25 both times, the `core` group's own run made 100 in total,
+  and both dump runs' assertion counts are equal (488).
+- The lock's `@aws-sdk/credential-provider-node@3.972.82` entry carries a `sha1` integrity hash
+  because the feed's metadata for that version supplied only `dist.shasum`; `bun` accepted it on the
+  frozen install here, and CI's three-OS install against the runners' registry is the check that the
+  bytes match.
 
 ### Fails when removed
 
