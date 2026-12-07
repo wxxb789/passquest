@@ -15,6 +15,7 @@ import {
   launchPlan,
   loafTotals,
   MAX_MEASURE_ATTEMPTS,
+  MIN_FRAME_DURATIONS,
   attemptsRecord,
   measureAction,
   measureAttempt,
@@ -139,7 +140,8 @@ interface LaunchRow {
   /** The room this launch's window read (a shot launch only): what the hidden desktop-smoke launch is compared against. */
   titlebar: TitlebarReading | null;
   error: string;
-  result: "ok" | "guard-failed" | "failed" | "no result";
+  /** "undersampled": the page returned fewer than MIN_FRAME_DURATIONS frame durations, so this attempt is not readable. */
+  result: "ok" | "guard-failed" | "undersampled" | "failed" | "no result";
 }
 
 interface Run {
@@ -277,10 +279,10 @@ function guardsSummary(run: Run): { rule: string; checked: number; failed: numbe
   return { rule: GUARD_RULE, checked: run.guards.checked, failed: run.guards.failed, notMeasured: run.rows.filter((row) => row.guards === null).length };
 }
 
-function graded(run: Run, started: Started, strict: boolean): { reading: LaunchReading; metrics: Record<string, number> } | null {
+function graded(run: Run, started: Started, strict: boolean, undersample: string[]): { reading: LaunchReading; metrics: Record<string, number> } | null {
   const label = started.row.label;
-  const { reading, problems } = readLaunch(started.launched.value);
-  if (problems.length > 0 || !reading) {
+  const { reading, problems, framesShort } = readLaunch(started.launched.value);
+  if (!reading) {
     fail(run, `${label}: ${problems.join("; ")}`);
     started.row.result = "failed";
     printTail(started.launched);
@@ -308,6 +310,13 @@ function graded(run: Run, started: Started, strict: boolean): { reading: LaunchR
       if (strict) fail(run, message);
       else say(`${message} (discarded warm-up)`);
     }
+    return null;
+  }
+  if (framesShort !== null) {
+    started.row.result = "undersampled";
+    undersample.push(`${label}: ${problems.join("; ")}`);
+    say(`${label}: ${problems.join("; ")}: the frame sample is short, so this attempt is not readable`);
+    printTail(started.launched);
     return null;
   }
   started.row.result = "ok";
@@ -547,6 +556,7 @@ async function runCompare(options: BenchOptions): Promise<number> {
   const engines: Record<string, string> = {};
   const attempts: MeasureAttempt[] = [];
   let verdictAttempt = 0;
+  let verdictShort = false;
   let verdictPooled: Record<"a" | "b" | "controlA" | "controlB", number[]> = { a: [], b: [], controlA: [], controlB: [] };
   let verdictFailures: string[] = [];
   const shots: Record<"a" | "b" | "controlA" | "controlB", Record<string, ShotRecord>> = { a: {}, b: {}, controlA: {}, controlB: {} };
@@ -588,6 +598,7 @@ async function runCompare(options: BenchOptions): Promise<number> {
       const retry = attemptIndex === 0 ? "" : `-r${attemptIndex + 1}`;
       const samples: Record<"a" | "b" | "controlA" | "controlB", MetricSamples> = { a: {}, b: {}, controlA: {}, controlB: {} };
       const pooled: Record<"a" | "b" | "controlA" | "controlB", number[]> = { a: [], b: [], controlA: [], controlB: [] };
+      const undersample: string[] = [];
       say(`measurement attempt ${attemptIndex + 1}/${MAX_MEASURE_ATTEMPTS}`);
       for (const key of ["a", "b"] as const) {
         for (const bundle of run[key].bundles) samples[key][bundle.file.endsWith("main.js") ? BUNDLE_METRICS[0] : BUNDLE_METRICS[1]] = [bundle.bytes];
@@ -597,7 +608,7 @@ async function runCompare(options: BenchOptions): Promise<number> {
           const label = `warmup-${tree.key}-${index}${retry}`;
           const launched = await launch(run, tree, { label, kind: "warmup", script: timingScript(), data: freshData(run, tree, `warmup-${index}${retry}`), shots: false, hidden: false });
           if (!launched) throw new Error(`the warm-up launch ${label} wrote no result`);
-          graded(run, launched, false);
+          graded(run, launched, false, undersample);
         }
       }
       for (let index = 0; index < options.samples; index++) {
@@ -605,7 +616,7 @@ async function runCompare(options: BenchOptions): Promise<number> {
           const label = `sample-${tree.key}-${index}${retry}`;
           const launched = await launch(run, tree, { label, kind: "sample", script: timingScript(), data: freshData(run, tree, `sample-${index}${retry}`), shots: false, hidden: false });
           if (!launched) throw new Error(`the measured launch ${label} wrote no result`);
-          const sample = graded(run, launched, true);
+          const sample = graded(run, launched, true, undersample);
           if (!sample) continue;
           engines[tree.key] = sample.reading.engine;
           addSample(samples[tree.key], pooled[tree.key], sample);
@@ -617,14 +628,14 @@ async function runCompare(options: BenchOptions): Promise<number> {
             const label = `${key === "controlA" ? "control-a" : "control-b"}-${index}${retry}`;
             const launched = await launch(run, run.b, { label, kind: "control", script: timingScript(), data: freshData(run, run.b, label), shots: false, hidden: false });
             if (!launched) throw new Error(`the control launch ${label} wrote no result`);
-            const sample = graded(run, launched, true);
+            const sample = graded(run, launched, true, undersample);
             if (!sample) continue;
             addSample(samples[key], pooled[key], sample);
           }
         }
       }
 
-      const attempt = measureAttempt(run.sameBuild, samples);
+      const attempt = measureAttempt(run.sameBuild, samples, undersample);
       attempts.push(attempt);
       for (const row of attempt.rows) {
         say(
@@ -644,14 +655,17 @@ async function runCompare(options: BenchOptions): Promise<number> {
         continue;
       }
       verdictAttempt = action.attempt;
-      verdictPooled = pooled;
+      verdictShort = attempt.undersample.length > 0;
+      verdictPooled = verdictShort ? { a: [], b: [], controlA: [], controlB: [] } : pooled;
       verdictFailures = action.failures;
       const pair = run.sameBuild ? "same-build pair" : "same-build control pair";
-      say(
-        `measurement attempt ${attemptIndex + 1}/${MAX_MEASURE_ATTEMPTS}: the verdict is taken from this attempt (${
-          attempt.unreadable.length === 0 ? `its ${pair} reads ok` : `every attempt's ${pair} read worse`
-        })`,
-      );
+      const why =
+        attempt.undersample.length > 0
+          ? "its frame sample stayed short"
+          : attempt.unreadable.length === 0
+            ? `its ${pair} reads ok`
+            : `its ${pair} reads worse`;
+      say(`measurement attempt ${attemptIndex + 1}/${MAX_MEASURE_ATTEMPTS}: the verdict is taken from this attempt (${why})`);
       break;
     }
 
@@ -720,7 +734,10 @@ async function runCompare(options: BenchOptions): Promise<number> {
       else fail(run, `tree ${key} (${run[key].display}) carries the capture hook but a shot launch reported it unbound`);
     }
 
-    const metrics = attempts[verdictAttempt]?.rows ?? [];
+    if (verdictShort) {
+      note(run, "the verdict attempt's frame sample stayed short: its rows stay in the attempts block, and the top-level metrics and frames.pooled blocks are empty, so no partial number reads as the comparison's own");
+    }
+    const metrics = verdictShort ? [] : attempts[verdictAttempt]?.rows ?? [];
     for (const message of verdictFailures) fail(run, message);
 
     const shotsMeasured = shotState.a === "captured" && shotState.b === "captured";
@@ -770,7 +787,7 @@ async function runCompare(options: BenchOptions): Promise<number> {
         control: run.sameBuild
           ? "a and b are the same commit: the comparison above is the same-build pair"
           : `two interleaved sets of ${options.samples} launches of the B build, after the comparison phase`,
-        attempts: `up to ${MAX_MEASURE_ATTEMPTS} measurement attempts, fresh A, B and control launches per attempt, the same rules on every OS: an attempt whose same-build pair reads worse is discarded and measured again, the verdict is the first attempt whose pair reads ok, and a readable attempt's WORSE verdict is final (Q-0019-02, owner decision 2026-11-26)`,
+        attempts: `up to ${MAX_MEASURE_ATTEMPTS} measurement attempts, fresh A, B and control launches per attempt, the same rules on every OS: an attempt whose same-build pair reads worse, or whose page returned fewer than ${MIN_FRAME_DURATIONS} frame durations, is discarded and measured again, the verdict is the first attempt whose pair reads ok and whose every launch supplied a sample, and a readable attempt's WORSE verdict is final; when the attempt that would supply the verdict stays short the run fails naming each attempt's outcome and observed count (Q-0019-02, owner decision 2026-11-26)`,
         verdict: VERDICT_RULE,
         guards: `${GUARD_RULE}; a launch whose guard fails records no sample; ${PREPARE_GUARDS_WHY}`,
         metrics: METRIC_NOTES,
@@ -794,7 +811,7 @@ async function runCompare(options: BenchOptions): Promise<number> {
         max: MAX_MEASURE_ATTEMPTS,
         used: attempts.length,
         verdict: verdictAttempt + 1,
-        why: "the verdict is taken from the first measurement attempt whose same-build pair reads ok; an attempt whose pair reads worse is discarded and measured again, up to the bound, every attempt's numbers stay below, and frames.pooled is the verdict attempt's own (Q-0019-02, owner decision 2026-11-26)",
+        why: `the verdict is taken from the first measurement attempt whose same-build pair reads ok and whose launches all supplied a frame sample; an attempt whose pair reads worse, or whose page returned fewer than ${MIN_FRAME_DURATIONS} frame durations, is discarded and measured again, up to the bound, every attempt's numbers and short count stay below, and frames.pooled is the verdict attempt's own -- empty, like metrics, when that attempt's frame sample stayed short (Q-0019-02, owner decision 2026-11-26)`,
         rows: attemptsRecord(attempts),
       },
       trees: {
