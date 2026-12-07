@@ -739,9 +739,9 @@ Q-0023-05 keeps them graph-only. The remaining `require` lines carry no `[newer]
 their own reasons: `purego v0.11.3` and `x/sys v0.50.0` (direct, newest), `x/net v0.63.0`,
 `x/text v0.44.0`, `klauspost/compress v1.20.5`, `google/uuid v1.6.0`, `mattn/go-isatty v0.0.24`,
 `go.digitalxero.dev/rpm v0.3.4`, `remyoudompheng/bigfft` and `modernc.org/mathutil v1.7.1`
-(indirect, newest) and `ProtonMail/go-crypto`, `cloudflare/circl`, `dustin/go-humanize`,
-`ncruces/go-strftime` and `ulikunitz/xz` (indirect; the last two took their newer releases above,
-the first three are already newest). `go.mod`'s `go 1.27.4` directive and the
+(indirect, newest) and `ProtonMail/go-crypto`, `cloudflare/circl` and `dustin/go-humanize`
+(indirect, newest; `ncruces/go-strftime` and `ulikunitz/xz` moved above). `go.mod`'s `go 1.27.4`
+directive and the
 `tool github.com/egoist/mygo/cmd/mygo` line are unchanged.
 
 **Upstream notes that matter, and what was read.** `modernc.org/sqlite` v1.64.0's `CHANGELOG.md`
@@ -776,11 +776,12 @@ as `typescript`'s row says. `go tool mygo version` reads `mygo 0.11.1`.
   about exactly this. `internal/linux/titlebar.go` v0.11.1 adds
   `gtkHeaderBarSetCustomTitle(bar, gtkBoxNew(0, 0))`: GTK's title box always asks room for five
   characters (GTK's `MIN_TITLE_CHARS`) even with no title, and the page, told the bar's room, kept
-  clear of that invisible gap before the buttons. `internal/linux/app.go` now treats KWin under
-  Wayland as a decorator that draws **GTK's** buttons (`onKWin` via
-  `org_kde_kwin_server_decoration_palette_manager`, so `compositorDecorates` is false there), and
-  `internal/linux/window.go` announces CSD for a hidden title bar on a compositor that does not
-  decorate it. Under the CI runner's X11 (Xvfb) the Wayland-only paths are inert; the phantom-gap
+  clear of that invisible gap before the buttons. `internal/linux/app.go` now excludes KWin under
+  Wayland from `compositorDecorates` (`onKWin` via
+  `org_kde_kwin_server_decoration_palette_manager`), so the window decorates itself and gets GTK's
+  overlay buttons instead of KWin's title bar, and `internal/linux/window.go` announces CSD for a
+  non-CSD hidden-title-bar window when `!compositorDecorates`. Under the CI runner's X11 (Xvfb) the
+  Wayland-only paths are inert; the phantom-gap
   removal is not, so **the Linux `inset-right` room is expected to shrink below the 0022 record's
   `207 px`** — that reading is re-recorded from this pull request's `desktop` job (*CI items*); the
   Windows room is the one measured here and is unchanged, and macOS's title-bar code is untouched,
@@ -902,7 +903,7 @@ proves every inlined package is one `bun.lock` pins).
 ### Toolchains and the pin line
 
 Node moved 26.13.1 → 26.14.0 in every place that names it: `mise.toml` (`node = "26.14.0"`),
-`gate.yml:54` (`node-version: "26.14.0"`), `harness/lib/package.ts` (`NODE_VERSION`, the header's
+`gate.yml:57` (`node-version: "26.14.0"`), `harness/lib/package.ts` (`NODE_VERSION`, the header's
 "pinned Node 26.14.0 LTS runtime" sentence, and the four `NODE_PINS`), `docs/install.md:7`,
 `docs/install.zh-CN.md:7`, and `docs/agent.md`'s sentence that a package and `mise.toml` run the same
 patch. The four archive hashes are `nodejs.org/dist/v26.14.0/SHASUMS256.txt`'s own lines:
@@ -916,7 +917,8 @@ beb83702da2b17cef03a9b714ece776ccdc4cc424c21d6403e4f5d12d9a74ce8  node-v26.14.0-
 
 All four URLs answer `200` for v26.14.0, and `index.json` dates it 2026-11-30 with `"lts": "Lithium"`.
 No pin source was added, so the existing agreement check covers every one (`NODE_PIN_SOURCES` still
-names `mise.toml`, `gate.yml`, both guides and this file). Go and Bun already read newest.
+names `mise.toml`, `gate.yml`, both guides and `harness/lib/package.ts` itself). Go and Bun already
+read newest.
 
 ### GitHub Actions
 
@@ -925,9 +927,16 @@ same greps read `0` old-major lines, `21` v7/v8 lines and `6` `setup-bun@v2` lin
 deprecation-warning proof is the same as P2's: no job can emit a Node 20 warning for an action pinned
 at a `node24` major, and this pull request's log grep is in *CI items*.
 
+The one workflow edit is a trigger, not a version: `gate.yml` gained `workflow_dispatch` so an
+operator can run the same 12-job matrix on any branch. It was added because this branch's
+pull-request-triggered runs sat in the Actions queue for tens of minutes (the record says so in *CI
+items*), and it changes no job, step or gate; `release.yml`'s `workflow_call` path is untouched.
+
 ### Local checks on this branch
 
-Run on this machine, Windows 11, 2026-12-08, in this order, each after the last edit of its kind:
+Run on this machine (Windows 11, 2026-12-08), in this order; the `before/` dump is the one done on
+`main`'s pre-bump tree, and the commits after the `core` run changed only documents and the
+`workflow_dispatch` trigger, which CI then re-ran on the final head:
 
 | Command | Result |
 |---|---|
@@ -948,33 +957,44 @@ Run on this machine, Windows 11, 2026-12-08, in this order, each after the last 
 ### CI items — this pull request's run
 
 The three-OS matrix is the authority for macOS and Linux, for the package and self-test groups, and
-for the benchmark. Its numbers and run ids are read back into this section from the pull request's
-own run (the same way P1 deferred its `package-<os>` artifacts); the pre-step baselines are named
-beside them:
+for the benchmark. The run read here is **47904385204** (`gate`, `pull_request`, head `6714429`,
+attempt 2: attempt 1's macOS `self-test` job was cancelled by the queue, and the failed-jobs re-run
+green-lit it).
 
-- **Gate** (`gate.yml`, 12 jobs = 3 OSes × 4 groups): to be read from this pull request's run — all
-  four groups green on `ubuntu-latest`, `macos-latest` and `windows-latest`.
-- **The deprecation warning**: `gh run view <id> --log | grep -c "Node.js 20 is deprecated"` on this
-  pull request's run, against P2's measured `0` (run 45814888392) and the pre-P2 `12` (run
-  45784987207).
-- **The bench** (`.github/workflows/frontend-bench.yml`; `go.mod` and `mise.toml` are in its
-  `paths:` filter, so this change triggers it): the `bench` jobs on `windows-latest` and `macos-26`
-  report their seven shots byte-identical and no `WORSE` line, and `linux-smoke` stays green. P1's
-  pair (run 45808814809) is the precedent for a Windows route-switch reading that can flip on this
-  runner.
-- **The pin line**: every `package` job's start-of-run check prints `node pin: 5 sources agree on
-  Node 26.14.0` (P5's runs read `… on Node 26.13.1`).
-- **The rooms**: each OS's `desktop` job prints its `titlebar: room …` segment — macOS and Linux are
-  read here against the 0022 record's `room 32/69/0/23 px x192` and `room 40/0/207/40 px x192`.
+- **Gate**: 12 of 12 jobs green — `gate (ubuntu-latest|macos-latest|windows-latest,
+  core|desktop|package|self-test)` all `success`. An operator dispatch (`47903358740`, same head,
+  `workflow_dispatch`) ran the same matrix and read the same lines; its macOS `package` job was
+  cancelled, so the numbers below quote the pull request's run.
+- **The deprecation warning**: `grep -c "Node.js 20 is deprecated"` over all twelve jobs' logs reads
+  **0** (P2's run 45814888392 read 0; the pre-P2 run 45784987207 read 12).
+- **The bench** (`frontend-bench.yml`, run `47904385470`, same head): all three jobs `success`.
+  On `windows-latest` and `macos-26`, attempt 1's same-build control pair read ok, there is no
+  `WORSE` line, and `shots: 7/7 state(s) byte-identical between A and B`; `bundle.mainJs` A = B =
+  187714 and `bundle.mainCss` A = B = 79885 on both; 69 launches with 0 failures each.
+  `linux-smoke` on ubuntu: 8 launches, 0 failures. A second, operator-dispatched A/B pair
+  (`47903484843`, A `79c5672` / B `6714429`) read the same numbers; its macOS job took attempt 2
+  after its own control pair came out unreadable in attempt 1.
+- **The pin line**: every `package` job prints `node pin: 5 sources agree on Node 26.14.0` (P5's runs
+  read `… on Node 26.13.1`), with `package smoke` at 624 assertions on Windows and 623 on macOS and
+  Ubuntu.
+- **The rooms** — this is Goal 0022's constraint re-read, not assumed:
 
-### Recorded, not judged: the package sizes
+  | OS | `room` | audits | markers | drag samples | skipped | probe cell |
+  |---|---|---|---|---|---|---|
+  | macOS | `32/69/0/23 px x192` | 192/192 | 192/192 | 11664 | 3888 | 69,16 |
+  | Linux | `40/0/138/40 px x192` | 192/192 | 192/192 | 10944 | 3648 | 8,20 |
+  | Windows | `40/0/138/40 px x192` | 192/192 | 192/192 | 10944 | 3648 | 8,20 |
 
-Before (P5's table, run 45825120752 on `main` at `7c36d436`): `pass-quest-setup-0.15.2-amd64.exe`
-32,772,700 B, `pass-quest-0.15.2-arm64.dmg` 37,268,992 B, `Pass_Quest-0.15.2-x86_64.AppImage`
-53,643,768 B. After: this pull request's `package-<os>` artifacts, read the same way once CI has run
-and recorded here; this machine's own `package` group stopped at its registered-install guard
-(above) before it could measure, and its successful build half printed the installer at 32.8 MB in
-`build/windows-amd64`.
+  macOS and Windows are the 0022 record's rows exactly. Linux is the one movement: the 0022 row read
+  `40/0/207/40`, and the `207 → 138` right inset is the 69 px of GTK phantom title the v0.11.1 fix
+  removed — the change the owner's brief anticipated, with every other field unchanged. The 880×600
+  walks read `40/0/138/40` (Windows), `32/69/0/23` (macOS) and `40/0/138/40` (Linux) at 14/14 stops,
+  and the `desktop smoke` rows passed 584 / 583 / 581 assertions.
+
+- **The other groups' lines**: `agent smoke` 488 assertions on Windows and 496 on macOS and Ubuntu
+  (bundle `1913236` / `1913258` / `1913206` bytes, 7 inlined packages each — the 7-package count and
+  the 1.9 MB scale match the local run); `harness self-test` 187 cases (18 must pass), 26/26 gates;
+  `go test` 39 packages, 1040 tests on Windows and 1041 on macOS and Ubuntu, 0 skipped.
 
 ### The two open rows P5 left, closed
 
@@ -1010,8 +1030,9 @@ and recorded here; this machine's own `package` group stopped at its registered-
   and both dump runs' assertion counts are equal (488).
 - The lock's `@aws-sdk/credential-provider-node@3.972.82` entry carries a `sha1` integrity hash
   because the feed's metadata for that version supplied only `dist.shasum`; `bun` accepted it on the
-  frozen install here, and CI's three-OS install against the runners' registry is the check that the
-  bytes match.
+  frozen install here, but that check compared the already-installed tree (`no changes`), so CI's
+  cold-cache install on the runners is the first end-to-end download and `sha1` verification against
+  the public registry.
 
 ### Fails when removed
 

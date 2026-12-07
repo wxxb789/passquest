@@ -2703,7 +2703,8 @@ Entry format:
   title bar: it detects `org_kde_kwin_server_decoration_palette_manager` and gives the window GTK's
   buttons instead, so the enforcing-compositor disclosure now covers tiling compositors (Hyprland,
   Sway) rather than KWin, and a hidden-title-bar window announces CSD on a compositor that does not
-  decorate it. The X11 (Xvfb) path the CI jobs run is unchanged.
+  decorate it. Under the X11 (Xvfb) path the CI jobs run, those Wayland compositor paths are
+  inert; only the custom-title gap removal above applies.
 
 ### Q-0022-05 — What does the machine own, and what does the manual pass own?
 - Status: decided(default taken)
@@ -3476,10 +3477,10 @@ Entry format:
   date; the moved Go rows name the proxy, the Pi row names the six feed lines, the toolchain rows
   name `mise ls-remote` and `nodejs.org/dist/index.json`, and the action rows name
   `releases/latest`. Rows left in place: Go 1.27.4, Bun 1.4.5 (both newest), `typescript` 7.0.2
-  (newest stable; only a beta is newer), `purego`, `x/sys`, `x/net`, `x/text`, `compress` (no
-  `[newer]` marker), the five action majors (newest) and the nine graph-only rows (their `go mod
-  why` reasons). `@types/bun` moved 1.4.4 → 1.4.5 when the feed published it, and Node moved
-  26.13.1 → 26.14.0, the newest 26 LTS.
+  (newest stable; only a beta is newer), the 13 unchanged `go.mod` requires (`purego`, `x/sys` and
+  the eleven indirects with no `[newer]` marker), all six action majors (newest) and the nine
+  graph-only rows (their `go mod why` reasons). `@types/bun` moved 1.4.4 → 1.4.5 when the feed
+  published it, and Node moved 26.13.1 → 26.14.0, the newest 26 LTS.
 - Revisit when: the inventory is re-read at the goal's close.
 
 ### Q-0023-06 — The Pi 1.7.0 bump pins one transitive package lower than the lock held
@@ -3518,7 +3519,9 @@ Entry format:
   `sha1-…` because that version's feed metadata carried only `dist.shasum`); only the location hint
   is gone, which is what the "default registry" entry means. (B) would break every runner's install;
   (C) is forbidden. CI's three-OS installs are the proof that the checksums match what the runners'
-  registry serves. Reversal: `git checkout` the old lock.
+  registry serves. The local frozen check read the already-installed tree (`no changes`), so a
+  cold-cache install on a runner is the first end-to-end download and integrity check; the `sha1`
+  entry is verified there too. Reversal: `git checkout` the old lock.
 - Revisit when: bun stops writing the empty form, or a locked checksum disagrees with a runner's
   registry.
 
