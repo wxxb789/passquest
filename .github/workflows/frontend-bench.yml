@@ -12,6 +12,8 @@ on:
       - harness/frontend-visual-allow.json
       - harness/lib/**
       - harness/tools/frontend-bench.ts
+      - harness/tools/frontend-bench-runtime.ts
+      - harness/tools/frontend-bench-smoke.ts
       - internal/**
       - mise.toml
   workflow_dispatch:

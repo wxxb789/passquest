@@ -39,6 +39,8 @@ on:
       - harness/lib/process.ts
       - harness/lib/repo.ts
       - harness/lib/types.ts
+      - harness/lib/ux-page.ts
+      - harness/lib/ux-titlebar.ts
       - harness/gates/desktop-smoke/boot.ts
       - harness/gates/desktop-smoke/scenario.ts
       - harness/tools/cask-*.ts

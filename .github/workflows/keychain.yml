@@ -5,6 +5,9 @@ on:
     paths:
       - .github/workflows/keychain.yml
       - harness/tools/keychain-experiment.ts
+      - harness/tools/keychain-experiment-logic.ts
+      - harness/tools/keychain-experiment-macos.ts
+      - harness/tools/keychain-experiment-self-check.ts
       - harness/lib/appimage.ts
       - harness/lib/desktop-page.ts
       - harness/lib/desktop.ts
@@ -12,7 +15,9 @@ on:
       - harness/lib/hash.ts
       - harness/lib/json.ts
       - harness/lib/notices.ts
+      - harness/lib/package-agent.ts
       - harness/lib/package-build.ts
+      - harness/lib/package-icon.ts
       - harness/lib/package.ts
       - harness/lib/process.ts
       - harness/lib/repo.ts
