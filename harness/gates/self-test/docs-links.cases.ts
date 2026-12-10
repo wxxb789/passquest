@@ -38,8 +38,8 @@ export function docsLinksCases(): BrokenCase[] {
     },
     {
       gate: docsLinks,
-      label: "broken link with a parenthesised title",
-      files: { "README.md": "[missing](does-not-exist.md (see (1)))\n" },
+      label: "broken link with a title containing parentheses",
+      files: { "README.md": '[missing](does-not-exist.md "see (1)")\n' },
       tracked: ["README.md"],
       postFail: (failures) => reported(failures, ["README.md:1: broken link -> does-not-exist.md", "1 broken of 1 checked"]),
     },
