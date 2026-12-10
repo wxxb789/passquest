@@ -169,9 +169,9 @@ Rules for the harness itself:
 - `agent-smoke` also runs the real Node + Pi Durable runtime against a temporary Pi SQLite file. It
   needs the workspace dependencies installed; a missing `node_modules` fails the gate rather than
   silently skipping the runtime.
-- `bun install` installs the harness dev dependencies (TypeScript, Bun types, and `remark-parse` /
-  `unified` for `docs-links`) plus the pinned Pi Durable workspace under `agent/`; `bun.lock` is
-  committed so the install is reproducible. CI runs the same install before the gate.
+- `bun install` installs the harness dev dependencies (TypeScript, Bun types, `@types/mdast`, and
+  `remark-parse` / `unified` for `docs-links`) plus the pinned Pi Durable workspace under `agent/`;
+  `bun.lock` is committed so the install is reproducible. CI runs the same install before the gate.
 - The Windows package smoke refuses to install (after its build, before the installer runs) while
   `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\com.github.wxxb789.passquest` registers an
   install outside its temp tree, or while `Pass Quest.lnk` (the name MyGo's `shortcutName()` builds)

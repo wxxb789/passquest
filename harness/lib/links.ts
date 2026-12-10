@@ -10,6 +10,7 @@ import { readEach, resolve } from "./repo.ts";
 type MarkdownTarget = { url: string; line: number };
 
 const parser = unified().use(remarkParse);
+const SCHEME = /^[a-zA-Z][a-zA-Z0-9+.-]*:/;
 
 /** Code spans and fenced/indented blocks carry no link children, so their text is never visited. */
 function collect(node: RootContent, found: MarkdownTarget[]): void {
@@ -51,8 +52,10 @@ export async function checkMarkdownLinks(root: string, tracked: string[]): Promi
     const found: MarkdownTarget[] = [];
     for (const child of tree.children) collect(child, found);
     for (const { url, line } of found) {
-      const target = decode(url).split("#", 1)[0];
-      if (!target || target.includes("://") || /^(mailto|tel|data):/.test(target)) continue;
+      // Strip query and fragment before decoding, so an encoded `?` or `#` stays in the filename.
+      const target = decode(url.split(/[?#]/, 1)[0]);
+      // Any scheme or a protocol-relative `//host` URL is external; only relative paths reach the filesystem.
+      if (!target || target.startsWith("//") || SCHEME.test(target)) continue;
       checked++;
       const absolute = target.startsWith("/")
         ? path.join(root, target.slice(1))
