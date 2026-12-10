@@ -1,9 +1,25 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 
+import type { Root, RootContent } from "mdast";
+import remarkParse from "remark-parse";
+import { unified } from "unified";
+
 import { readEach, resolve } from "./repo.ts";
 
-const LINK = /!?\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
+type MarkdownTarget = { url: string; line: number };
+
+const parser = unified().use(remarkParse);
+
+/** Code spans and fenced/indented blocks carry no link children, so their text is never visited. */
+function collect(node: RootContent, found: MarkdownTarget[]): void {
+  if (node.type === "link" || node.type === "image" || node.type === "definition") {
+    found.push({ url: node.url, line: node.position?.start.line ?? 1 });
+  }
+  if ("children" in node) {
+    for (const child of node.children) collect(child, found);
+  }
+}
 
 function decode(target: string): string {
   try {
@@ -31,15 +47,18 @@ export async function checkMarkdownLinks(root: string, tracked: string[]): Promi
     }
     const text = bytes.toString("utf8");
     const directory = path.dirname(resolve(root, file));
-    for (const match of text.matchAll(LINK)) {
-      let target = decode(match[1]).split("#", 1)[0];
+    const tree: Root = parser.parse(text);
+    const found: MarkdownTarget[] = [];
+    for (const child of tree.children) collect(child, found);
+    for (const { url, line } of found) {
+      const target = decode(url).split("#", 1)[0];
       if (!target || target.includes("://") || /^(mailto|tel|data):/.test(target)) continue;
       checked++;
       const absolute = target.startsWith("/")
         ? path.join(root, target.slice(1))
         : path.resolve(directory, target);
       if (!existsSync(absolute)) {
-        broken.push(`${file}: broken link -> ${match[1]}`);
+        broken.push(`${file}:${line}: broken link -> ${url}`);
       }
     }
   }

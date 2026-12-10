@@ -57,7 +57,7 @@ corresponding `docs/evidence/00*.md` records (most recently
 | 4 | Build | `harness/gates/go-build.ts` | Must succeed with an empty module cache too (CI proves it). |
 | 5 | Test | `harness/gates/go-test.ts` | No skipped tests (`go test -json` test-level `skip` fails and names the test); failures print the last 12 output lines and the summary lists the 3 slowest packages and 5 slowest top-level tests. `internal/cli`, `internal/store`, `internal/workspace`, `internal/cmdline` and `internal/study/...` run with `t.Parallel()`; tests using `t.Chdir`/`t.Setenv`, real-clock waits, 10 s goroutine watchdogs or SQLite busy-timeout contention stay serial (Q-0012-10). |
 | 6 | Tidy | `harness/gates/go-tidy.ts` | Empty `go mod tidy -diff`; a dirty module file means a dependency changed silently. |
-| 7 | Docs links | `harness/gates/docs-links.ts` | Relative links in working-tree markdown must resolve to a real path. |
+| 7 | Docs links | `harness/gates/docs-links.ts` | Relative links, images and reference definitions in working-tree markdown must resolve to a real path; link-like text inside code spans and code blocks is ignored. |
 | 8 | Install guide | `harness/gates/install-guide.ts` | Validates `docs/install.md` and `docs/install.zh-CN.md` as one bilingual document (7 pinned `##` sections in matching order, section-scoped facts, quoted app strings checked against source, identical fenced commands and screenshot slots, zh-CN link parity, no removed right-click → Open or `spctl --master-disable`/`--global-disable`, `mygo.json` macOS floor match, README and release-notes links). Also renders `.github/homebrew-cask-template.rb` against both the committed v0.15.0 golden (`harness/gates/testdata/pass-quest-0.15.0.rb`) and a synthetic version/digest to verify all cask stanzas and `MACOS_DATA_DIRECTORY` parity. |
 | 9 | Secrets / sources | `harness/gates/secrets.ts` | Scans every working-tree text file (no size cap) for credentials, private keys, `.env` files, confidential source files outside the allowlist, and unresolved merge conflict markers (`<<<<<<< `, `\|\|\|\|\|\|\| `, `>>>>>>> `, plus `=======` while unclosed; bare Markdown setext `=======` passes). Prints `file:line`, never the matched secret. |
 | 10 | Local-only CLI | `harness/gates/local-only.ts` | Bans `net`, `net/http`, `net/rpc` and `net/smtp` across Pass Quest's own packages with one exception: `internal/update` may import `net/http` (imported only by `internal/desktop` and `cmd/passquest-desktop`), and its non-test Go files must hold only the pinned `api.github.com` release-check endpoint and release-page prefix (`harness/tools/urllits`, `harness/lib/update-endpoint.ts`). `./cmd/passquest` transitive `.Deps` must exclude `net/http`, `net/rpc`, `net/smtp` and `internal/update` (transitive `net` from pure-Go SQLite is never called). Also scans `cmd/`, `internal/`, `desktop/web/` and `internal/desktop/web/` for confidential markers and enforces direct-import module boundaries (`BOUNDARIES`, per [`conventions.md`](conventions.md)). |
@@ -169,9 +169,9 @@ Rules for the harness itself:
 - `agent-smoke` also runs the real Node + Pi Durable runtime against a temporary Pi SQLite file. It
   needs the workspace dependencies installed; a missing `node_modules` fails the gate rather than
   silently skipping the runtime.
-- `bun install` installs the two harness dev dependencies (TypeScript and Bun types) used by the
-  typecheck gate plus the pinned Pi Durable workspace under `agent/`; `bun.lock` is committed so the
-  install is reproducible. CI runs the same install before the gate.
+- `bun install` installs the harness dev dependencies (TypeScript, Bun types, and `remark-parse` /
+  `unified` for `docs-links`) plus the pinned Pi Durable workspace under `agent/`; `bun.lock` is
+  committed so the install is reproducible. CI runs the same install before the gate.
 - The Windows package smoke refuses to install (after its build, before the installer runs) while
   `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\com.github.wxxb789.passquest` registers an
   install outside its temp tree, or while `Pass Quest.lnk` (the name MyGo's `shortcutName()` builds)

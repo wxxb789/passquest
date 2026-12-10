@@ -9,7 +9,10 @@
   },
   "devDependencies": {
     "@types/bun": "^1.4.5",
-    "typescript": "^7.0.2"
+    "@types/mdast": "^4.0.4",
+    "remark-parse": "^11.0.0",
+    "typescript": "^7.0.2",
+    "unified": "^11.0.5"
   },
   "workspaces": [
     "agent"
