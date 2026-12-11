@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
 
 import type { Gate } from "./types.ts";
 
@@ -52,15 +53,39 @@ const SHA_PIN = /@[0-9a-f]{40}$/;
 
 /**
  * Verifies every third-party `uses:` across `.github/workflows/*.yml` is pinned
- * to a 40-character commit SHA (local `./` reusable workflows are exempt).
+ * to a 40-character commit SHA (local `./` reusable workflows are exempt), and
+ * fails explicitly when the workflow directory is missing, empty, unreadable,
+ * or contains malformed YAML.
  */
 export function unpinnedWorkflowActions(workflowDir: string): string[] {
+  if (!existsSync(workflowDir)) {
+    return [`workflow directory ${workflowDir} does not exist`];
+  }
+  let files: string[];
+  try {
+    files = [...new Bun.Glob("*.{yml,yaml}").scanSync({ cwd: workflowDir })].sort();
+  } catch (error) {
+    return [`cannot scan ${workflowDir}: ${error instanceof Error ? error.message : String(error)}`];
+  }
+  if (files.length === 0) {
+    return [`workflow directory ${workflowDir} contains no .yml/.yaml files`];
+  }
   const problems: string[] = [];
-  for (const file of [...new Bun.Glob("*.{yml,yaml}").scanSync({ cwd: workflowDir })].sort()) {
-    const doc = Bun.YAML.parse(readFileSync(`${workflowDir}/${file}`, "utf8")) as {
-      jobs?: Record<string, { uses?: unknown; steps?: Array<{ uses?: unknown }> }>;
-    } | null;
-    for (const [jobName, job] of Object.entries(doc?.jobs ?? {})) {
+  for (const file of files) {
+    let doc: { jobs?: Record<string, { uses?: unknown; steps?: Array<{ uses?: unknown }> }> } | null;
+    try {
+      doc = Bun.YAML.parse(readFileSync(path.join(workflowDir, file), "utf8")) as {
+        jobs?: Record<string, { uses?: unknown; steps?: Array<{ uses?: unknown }> }>;
+      } | null;
+    } catch (error) {
+      problems.push(`.github/workflows/${file}: invalid YAML: ${error instanceof Error ? error.message : String(error)}`);
+      continue;
+    }
+    if (!doc || typeof doc !== "object") {
+      problems.push(`.github/workflows/${file}: workflow YAML must parse to a mapping`);
+      continue;
+    }
+    for (const [jobName, job] of Object.entries(doc.jobs ?? {})) {
       const refs: Array<{ label: string; ref: unknown }> = [
         { label: `jobs.${jobName}.uses`, ref: job?.uses },
         ...(job?.steps ?? []).map((step, i) => ({ label: `jobs.${jobName}.steps[${i}].uses`, ref: step?.uses })),

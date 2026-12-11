@@ -1,3 +1,4 @@
+import { spawn } from "node:child_process";
 import { closeSync, mkdtempSync, openSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -93,6 +94,48 @@ export async function killProcessTree(pid: number): Promise<void> {
   }
 }
 
+const BATCH_EXT = /\.(cmd|bat)$/i;
+/**
+ * Characters `cmd.exe` interprets as command/redirection/expansion operators
+ * even inside or around batch invocations, plus CR/LF/NUL which split lines.
+ */
+const BATCH_META = /[&|<>^%!()"\r\n\0]/;
+
+export function isWindowsBatchFile(cmd: string, platform: NodeJS.Platform = process.platform): boolean {
+  return platform === "win32" && BATCH_EXT.test(cmd);
+}
+
+/**
+ * Quotes a single argument for `cmd.exe /d /s /c "..."` after validating that
+ * no batch metacharacters appear in it. Empty strings and args containing
+ * whitespace or batch delimiters (`,`, `;`, `=`) are double-quoted.
+ */
+export function quoteBatchArg(arg: string): string {
+  if (BATCH_META.test(arg)) {
+    throw new Error(`unsafe batch metacharacter in argument: ${JSON.stringify(arg)}`);
+  }
+  if (arg === "" || /[\s,;=]/.test(arg)) {
+    return `"${arg}"`;
+  }
+  return arg;
+}
+
+/**
+ * Builds the verbatim command line passed to `cmd.exe /d /s /c` for a Windows
+ * `.cmd`/`.bat` shim. Wraps the entire command in outer quotes so `cmd.exe /s`
+ * strips exactly the outer pair and preserves inner quotes on spaced paths and
+ * arguments.
+ */
+export function buildBatchCommandLine(resolvedCmd: string, args: readonly string[]): string {
+  if (BATCH_META.test(resolvedCmd)) {
+    throw new Error(`unsafe batch metacharacter in executable path: ${JSON.stringify(resolvedCmd)}`);
+  }
+  const quotedCmd = /[\s,;=]/.test(resolvedCmd) ? `"${resolvedCmd}"` : resolvedCmd;
+  const quotedArgs = args.map(quoteBatchArg);
+  const inner = quotedArgs.length > 0 ? `${quotedCmd} ${quotedArgs.join(" ")}` : quotedCmd;
+  return `"${inner}"`;
+}
+
 /**
  * Resolve an executable for spawning, honoring `options.env.PATH` when provided.
  */
@@ -104,9 +147,13 @@ function resolveForSpawn(cmd: string, env: Record<string, string | undefined>): 
 }
 
 /**
- * Spawn one process without a shell. Captures stdout/stderr via temp files so a
- * timed-out child whose grandchild inherits stdio pipes cannot hang waiting for
- * pipe EOF on Windows (§10.3). A missing executable is a result, not a throw.
+ * Spawn one process without an ambient shell. On Windows, `.cmd`/`.bat` shims
+ * are routed safely through `cmd.exe /d /s /c` with `windowsVerbatimArguments`
+ * and metacharacter rejection. On POSIX, children are spawned detached in their
+ * own process group so `killProcessTree` (`process.kill(-pid, "SIGKILL")`)
+ * terminates descendants on timeout. Captures stdout/stderr via temp files so a
+ * timed-out child whose grandchild inherits stdio handles cannot hang waiting
+ * for pipe EOF (§10.3). A missing executable is a result, not a throw.
  */
 export async function run(cmd: string, args: string[], options: RunOptions = {}): Promise<RunResult> {
   const env: Record<string, string | undefined> = options.env
@@ -115,56 +162,104 @@ export async function run(cmd: string, args: string[], options: RunOptions = {})
       : { ...process.env, ...options.env }
     : process.env;
   const resolved = resolveForSpawn(cmd, env);
+
+  let spawnCmd: string;
+  let spawnArgs: string[];
+  let windowsVerbatimArguments = false;
+  if (isWindowsBatchFile(resolved)) {
+    let commandLine: string;
+    try {
+      commandLine = buildBatchCommandLine(resolved, args);
+    } catch (error) {
+      return { code: 126, stdout: "", stderr: error instanceof Error ? error.message : String(error) };
+    }
+    spawnCmd = env.ComSpec ?? env.COMSPEC ?? "cmd.exe";
+    spawnArgs = ["/d", "/s", "/c", commandLine];
+    windowsVerbatimArguments = true;
+  } else {
+    spawnCmd = resolved;
+    spawnArgs = args;
+  }
+
   const captureDir = mkdtempSync(path.join(tmpdir(), "passquest-run-"));
   const stdoutPath = path.join(captureDir, "stdout.log");
   const stderrPath = path.join(captureDir, "stderr.log");
   let stdoutFd: number | null = null;
   let stderrFd: number | null = null;
-  let proc: Bun.Subprocess;
+  let timer: Timer | undefined;
+
   try {
     stdoutFd = openSync(stdoutPath, "w");
     stderrFd = openSync(stderrPath, "w");
-    proc = Bun.spawn({
-      cmd: [resolved, ...args],
+
+    const child = spawn(spawnCmd, spawnArgs, {
       cwd: options.cwd,
-      stdin: options.stdin === undefined ? "ignore" : new TextEncoder().encode(options.stdin),
-      stdout: stdoutFd,
-      stderr: stderrFd,
-      env,
+      env: env as NodeJS.ProcessEnv,
+      stdio: [options.stdin === undefined ? "ignore" : "pipe", stdoutFd, stderrFd],
+      // Own process group on POSIX so `killProcessTree` (`-pid`) kills grandchildren.
+      detached: process.platform !== "win32",
       windowsHide: true,
+      windowsVerbatimArguments,
     });
+
     // Parent closes its copies once inherited by the child so Windows can read/delete the files cleanly.
     closeSync(stdoutFd);
     stdoutFd = null;
     closeSync(stderrFd);
     stderrFd = null;
-  } catch (error) {
-    if (stdoutFd !== null) try { closeSync(stdoutFd); } catch { /* ignore */ }
-    if (stderrFd !== null) try { closeSync(stderrFd); } catch { /* ignore */ }
-    rmSync(captureDir, { recursive: true, force: true });
-    return { code: 127, stdout: "", stderr: error instanceof Error ? error.message : String(error) };
-  }
-  let timedOut = false;
-  let timer: Timer | undefined;
-  if (options.timeoutMs !== undefined && options.timeoutMs > 0) {
-    timer = setTimeout(() => {
-      timedOut = true;
-      void killProcessTree(proc.pid);
-    }, options.timeoutMs);
-  }
-  let code: number;
-  try {
-    code = await proc.exited;
-  } finally {
+
+    if (options.stdin !== undefined && child.stdin) {
+      child.stdin.on("error", () => {
+        // Ignore EPIPE when child exits before consuming all stdin.
+      });
+      child.stdin.end(options.stdin);
+    }
+
+    let timedOut = false;
+    if (options.timeoutMs !== undefined && options.timeoutMs > 0) {
+      timer = setTimeout(() => {
+        timedOut = true;
+        if (child.pid !== undefined) {
+          void killProcessTree(child.pid);
+        }
+      }, options.timeoutMs);
+    }
+
+    const exitDeferred = Promise.withResolvers<{ code: number; spawnError?: string }>();
+    let settled = false;
+    const finish = (outcome: { code: number; spawnError?: string }) => {
+      if (settled) return;
+      settled = true;
+      exitDeferred.resolve(outcome);
+    };
+    child.once("error", (error) => {
+      finish({ code: 127, spawnError: error.message });
+    });
+    child.once("exit", (code, signal) => {
+      finish({ code: code ?? (signal ? 128 : 1) });
+    });
+    const exit = await exitDeferred.promise;
+
     clearTimeout(timer);
-  }
-  try {
+    timer = undefined;
+
+    if (exit.spawnError !== undefined) {
+      return { code: exit.code, stdout: "", stderr: exit.spawnError };
+    }
+
     const [stdout, stderr] = await Promise.all([
       Bun.file(stdoutPath).slice(0, MAX_CAPTURE_BYTES).text(),
       Bun.file(stderrPath).slice(0, MAX_CAPTURE_BYTES).text(),
     ]);
-    return timedOut ? { code: code === 0 ? 124 : code, stdout, stderr, timedOut: true } : { code, stdout, stderr };
+    return timedOut
+      ? { code: exit.code === 0 ? 124 : exit.code, stdout, stderr, timedOut: true }
+      : { code: exit.code, stdout, stderr };
+  } catch (error) {
+    return { code: 127, stdout: "", stderr: error instanceof Error ? error.message : String(error) };
   } finally {
+    clearTimeout(timer);
+    if (stdoutFd !== null) try { closeSync(stdoutFd); } catch { /* ignore */ }
+    if (stderrFd !== null) try { closeSync(stderrFd); } catch { /* ignore */ }
     try {
       rmSync(captureDir, { recursive: true, force: true });
     } catch { /* ignore late-closing child handles */ }

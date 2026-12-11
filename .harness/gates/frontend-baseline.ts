@@ -119,13 +119,6 @@ interface SideScan {
   tokens: number;
 }
 
-function allowlistFor(root: string): { entries: AllowlistEntry[] } | { error: string } {
-  if (existsSync(resolve(root, FRONTEND_ALLOWLIST_PATH))) {
-    return loadFrontendAllowlist(root);
-  }
-  return { entries: ALLOWLIST };
-}
-
 async function sourceProblems(ctx: GateContext, allowlist: AllowlistEntry[]): Promise<SideScan> {
   const prefix = `${FRONTEND}/`;
   const files = (await ctx.workingTreeFiles())
@@ -196,7 +189,7 @@ export const frontendBaseline: Gate = {
         );
       }
     }
-    const loaded = allowlistFor(ctx.root);
+    const loaded = loadFrontendAllowlist(ctx.root);
     if ("error" in loaded) return fail([loaded.error]);
     const source = await sourceProblems(ctx, loaded.entries);
     const built = await builtProblems(ctx, loaded.entries);

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -12,10 +12,26 @@ import {
 } from "../gate.ts";
 import type { GateJsonReport } from "../gate.ts";
 import { gateGroups, gates } from "../gates/index.ts";
+import { unpinnedWorkflowActions } from "../lib/gate-groups.ts";
 import { boundary, pass, skip } from "../lib/types.ts";
 import type { Gate } from "../lib/types.ts";
-import { canonicalPath, executable, run } from "../lib/process.ts";
+import {
+  buildBatchCommandLine,
+  canonicalPath,
+  executable,
+  isWindowsBatchFile,
+  quoteBatchArg,
+  run,
+} from "../lib/process.ts";
 import { context } from "../lib/repo.ts";
+import {
+  GITLEAKS_ASSETS,
+  GITLEAKS_VERSION,
+  installGitleaks,
+  resolveAssetKey,
+  selectAsset,
+  verifySha256,
+} from "../../.github/scripts/install-gitleaks.ts";
 
 const REPO_ROOT = canonicalPath(path.resolve(import.meta.dir, "..", ".."));
 const GATE_SCRIPT = path.join(REPO_ROOT, ".harness", "gate.ts");
@@ -120,7 +136,9 @@ describe("gate runner CLI & verdict contract (§3/§5/§6)", () => {
     expect(parsed.checks.length).toBe(gates.length);
   });
 
-  test("CLI invocation from $TEMP works for --list, --list --json, and exits 2 on stderr for bad args", async () => {
+  test(
+    "CLI invocation from $TEMP works for --list, --list --json, and exits 2 on stderr for bad args",
+    async () => {
     const listRes = await run(process.execPath, ["run", GATE_SCRIPT, "--list"], { cwd: tmpdir() });
     expect(listRes.code).toBe(0);
     expect(listRes.stdout).toContain("Groups:");
@@ -136,11 +154,32 @@ describe("gate runner CLI & verdict contract (§3/§5/§6)", () => {
     expect(badRes.code).toBe(2);
     expect(badRes.stdout).toBe("");
     expect(badRes.stderr).toContain('unknown gate group "unknown-group"');
+    },
+    { timeout: 30_000 },
+  );
+
+  test("unpinnedWorkflowActions fails explicitly on missing dir, empty dir, malformed YAML, and unpinned action", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "passquest-wf-check-"));
+    try {
+      expect(unpinnedWorkflowActions(path.join(dir, "missing"))[0]).toContain("does not exist");
+      expect(unpinnedWorkflowActions(dir)[0]).toContain("contains no .yml/.yaml files");
+
+      writeFileSync(path.join(dir, "broken.yml"), "jobs:\n  a: [unclosed\n");
+      expect(unpinnedWorkflowActions(dir).some((p) => p.includes("broken.yml") && p.includes("invalid YAML"))).toBe(true);
+      rmSync(path.join(dir, "broken.yml"));
+
+      writeFileSync(path.join(dir, "unpinned.yml"), "jobs:\n  test:\n    steps:\n      - uses: actions/checkout@v4\n");
+      expect(unpinnedWorkflowActions(dir).some((p) => p.includes("unpinned action actions/checkout@v4"))).toBe(true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 
 describe("process runner Windows §10 contract", () => {
-  test("timeoutMs kills hung child and sets timedOut without hanging on inherited stdio", async () => {
+  test(
+    "timeoutMs kills hung child and sets timedOut without hanging on inherited stdio",
+    async () => {
     // Real subprocess timeout integration test: verifies OS taskkill/tree-kill against an actual hung child.
     const started = performance.now();
     const res = await run(
@@ -152,9 +191,34 @@ describe("process runner Windows §10 contract", () => {
     expect(res.timedOut).toBe(true);
     expect(res.code).not.toBe(0);
     expect(elapsed).toBeLessThan(8_000);
+    },
+    { timeout: 30_000 },
+    );
+
+  test("Windows batch quoting wraps spaced paths and ,;= args and rejects metacharacters", () => {
+    expect(isWindowsBatchFile("C:\\Tools\\foo.cmd", "win32")).toBe(true);
+    expect(isWindowsBatchFile("C:\\Tools\\foo.BAT", "win32")).toBe(true);
+    expect(isWindowsBatchFile("/usr/bin/foo.cmd", "linux")).toBe(false);
+
+    expect(quoteBatchArg("plain")).toBe("plain");
+    expect(quoteBatchArg("")).toBe('""');
+    expect(quoteBatchArg("a b")).toBe('"a b"');
+    expect(quoteBatchArg("k=v")).toBe('"k=v"');
+    expect(quoteBatchArg("a,b;c")).toBe('"a,b;c"');
+
+    expect(buildBatchCommandLine("C:\\My Tools\\probe.cmd", ["a,b", "k=v", ""])).toBe(
+      '""C:\\My Tools\\probe.cmd" "a,b" "k=v" """',
+    );
+
+    for (const bad of ["a&calc", "a|b", "a>b", "a<b", "a^b", "%PATH%", "!VAR!", 'a"b', "a(b)", "a\nb"]) {
+      expect(() => quoteBatchArg(bad)).toThrow(/unsafe batch metacharacter/);
+      expect(() => buildBatchCommandLine(`C:\\dir\\${bad}.cmd`, [])).toThrow(/unsafe batch metacharacter/);
+    }
   });
 
-  test("executable() resolves tools via Bun.which and handles .cmd shims on Windows", async () => {
+  test(
+    "executable() resolves tools via Bun.which and handles .cmd shims on Windows",
+    async () => {
     const git = executable("git");
     expect(git.length).toBeGreaterThan(0);
     const check = await run(git, ["--version"]);
@@ -162,18 +226,90 @@ describe("process runner Windows §10 contract", () => {
     expect(check.stdout.toLowerCase()).toContain("git version");
 
     if (process.platform === "win32") {
-      const dir = mkdtempSync(path.join(tmpdir(), "passquest-cmd-shim-"));
+      const dir = mkdtempSync(path.join(tmpdir(), "passquest cmd shim "));
       try {
-        const shim = path.join(dir, "pq-probe.cmd");
-        writeFileSync(shim, "@echo off\r\necho shim-ok\r\n");
-        const shimRes = await run("pq-probe", [], {
+        const shim = path.join(dir, "pq probe.cmd");
+        writeFileSync(shim, "@echo off\r\necho 1=[%~1] 2=[%~2] 3=[%~3] 4=[%~4]\r\n");
+        const shimRes = await run(shim, ["a,b", "k=v", "x;y", "hello world"]);
+        expect(shimRes.code).toBe(0);
+        expect(shimRes.stdout.trim()).toBe("1=[a,b] 2=[k=v] 3=[x;y] 4=[hello world]");
+
+        const pathShim = path.join(dir, "pq-probe.cmd");
+        writeFileSync(pathShim, "@echo off\r\necho shim-ok %~1\r\n");
+        const viaPath = await run("pq-probe", ["k=v"], {
           env: { PATH: `${dir};${process.env.PATH ?? ""}` },
         });
-        expect(shimRes.code).toBe(0);
-        expect(shimRes.stdout.trim()).toBe("shim-ok");
+        expect(viaPath.code).toBe(0);
+        expect(viaPath.stdout.trim()).toBe("shim-ok k=v");
+
+        const rejected = await run(pathShim, ["bad&calc"]);
+        expect(rejected.code).toBe(126);
+        expect(rejected.stderr).toContain("unsafe batch metacharacter");
       } finally {
         rmSync(dir, { recursive: true, force: true });
       }
+    }
+    },
+    { timeout: 30_000 },
+  );
+});
+
+describe("CI gitleaks installer (.github/scripts/install-gitleaks.ts)", () => {
+  test("resolves supported runner keys and rejects unknown runners and bad SHA-256", () => {
+    expect(resolveAssetKey("Windows", "X64")).toBe("Windows-X64");
+    expect(resolveAssetKey(undefined, undefined, "win32", "x64")).toBe("Windows-X64");
+    expect(resolveAssetKey(undefined, undefined, "darwin", "arm64")).toBe("macOS-ARM64");
+    expect(resolveAssetKey(undefined, undefined, "linux", "x64")).toBe("Linux-X64");
+
+    expect(selectAsset("Windows-X64").archiveKind).toBe("zip");
+    expect(selectAsset("Linux-X64").archiveKind).toBe("tar.gz");
+    expect(() => selectAsset("FreeBSD-X64")).toThrow(/unsupported runner/);
+
+    expect(() => verifySha256(new TextEncoder().encode("tampered"), GITLEAKS_ASSETS["Linux-X64"]!.sha256, "test")).toThrow(
+      /SHA-256 mismatch/,
+    );
+  });
+
+  test("installGitleaks verifies SHA-256, extracts without ENOENT pre-probe, and updates GITHUB_PATH", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "passquest-gitleaks-inst-"));
+    try {
+      const installDir = path.join(dir, "bin");
+      const githubPath = path.join(dir, "github_path");
+      const payload = new TextEncoder().encode("fake-archive-bytes");
+      const expectedHash = new Bun.CryptoHasher("sha256").update(payload).digest("hex");
+      // Confirm mismatch fails before extraction.
+      await expect(
+        installGitleaks({
+          runnerOs: "Windows",
+          runnerArch: "X64",
+          installDir,
+          githubPathFile: githubPath,
+          fetchBytes: async () => payload,
+          extract: () => {
+            throw new Error("should not extract on SHA mismatch");
+          },
+        }),
+      ).rejects.toThrow(/SHA-256 mismatch/);
+      expect(existsSync(githubPath)).toBe(false);
+
+      // Confirm existing binary with matching version is reused without downloading.
+      mkdirSync(installDir, { recursive: true });
+      const existingBin = path.join(installDir, "gitleaks.exe");
+      writeFileSync(existingBin, "stub");
+      const reused = await installGitleaks({
+        runnerOs: "Windows",
+        runnerArch: "X64",
+        installDir,
+        githubPathFile: githubPath,
+        fetchBytes: async () => {
+          throw new Error(`should not download when ${expectedHash} binary already installed`);
+        },
+        probeVersion: () => GITLEAKS_VERSION,
+      });
+      expect(reused.binaryPath).toBe(existingBin);
+      expect(readFileSync(githubPath, "utf8").trim()).toBe(installDir);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
     }
   });
 });

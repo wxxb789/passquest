@@ -2,7 +2,7 @@ import { adaptiveSmoke } from "../adaptive-smoke.ts";
 import { assessSmoke } from "../assess-smoke.ts";
 import { eol } from "../eol.ts";
 import { findSmoke } from "../find-smoke.ts";
-import { makeGitleaksGate } from "../gitleaks.ts";
+import { gitleaks, makeGitleaksGate } from "../gitleaks.ts";
 import { goBuild, goTidy, goVet, gofmt } from "../go-checks.ts";
 import { importSmoke } from "../import-smoke.ts";
 import { lockfileHygiene } from "../lockfile-hygiene.ts";
@@ -15,6 +15,13 @@ const STUB_CLI_FILES: Record<string, string> = {
   "go.mod": GO_MOD,
   "cmd/passquest/main.go": 'package main\n\nimport "fmt"\n\nfunc main() { fmt.Println("{}") }\n',
 };
+
+const MINIMAL_GITLEAKS_CONFIG = 'title = "Self-test gitleaks config"\n\n[extend]\nuseDefault = true\n';
+
+// Constructed dynamically so static scanners do not flag this test file itself.
+const SYNTHETIC_GH_TOKEN = ["ghp", "_1234567890abcdef1234567890abcdef1234"].join("");
+
+const HAS_GITLEAKS = Bun.which("gitleaks") !== null;
 
 async function initGitAndCommit(root: string, files: string[]): Promise<string | null> {
   for (const args of [
@@ -108,6 +115,33 @@ export function goAndSmokeCases(): BrokenCase[] {
           : `gitleaks: did not report CI=true failure when missing: ${failures.join("; ")}`,
     },
     {
+      gate: makeGitleaksGate({ which: () => Bun.which("gitleaks") ?? "gitleaks" }),
+      label: "gitleaks fails closed when .gitleaks.toml is missing",
+      files: { "ok.txt": "clean\n" },
+      tracked: ["ok.txt"],
+      postFail: (failures) =>
+        failures.some((line) => line.includes(".gitleaks.toml is missing"))
+          ? null
+          : `gitleaks: did not fail closed on missing .gitleaks.toml: ${failures.join("; ")}`,
+    },
+    ...(HAS_GITLEAKS
+      ? [
+          {
+            gate: gitleaks,
+            label: "gitleaks catches a synthetic secret in tracked file",
+            files: {
+              ".gitleaks.toml": MINIMAL_GITLEAKS_CONFIG,
+              "leak.txt": `token=${SYNTHETIC_GH_TOKEN}\n`,
+            },
+            tracked: [".gitleaks.toml", "leak.txt"],
+            postFail: (failures: string[]) =>
+              failures.some((line) => line.includes("leak.txt") && line.includes("gitleaks"))
+                ? null
+                : `gitleaks: did not report leak.txt finding: ${failures.join("; ")}`,
+          },
+        ]
+      : []),
+    {
       gate: importSmoke,
       label: "CLI whose import output is not the protocol",
       files: {
@@ -154,5 +188,24 @@ export function goAndSmokePassCases(): PassCase[] {
         "bun.lock": '{\n  "lockfileVersion": 1,\n  "packages": { "demo": ["demo@1.0.0", "", {}, "sha512-abcdef0123456789abcdef0123456789"] }\n}\n',
       },
     },
+    ...(HAS_GITLEAKS
+      ? [
+          {
+            gate: gitleaks,
+            label: "gitleaks ignores gitignored secret files while scanning tracked working tree",
+            files: {
+              ".gitleaks.toml": MINIMAL_GITLEAKS_CONFIG,
+              ".gitignore": ".env\n",
+              "clean.txt": "hello\n",
+              ".env": `GH_TOKEN=${SYNTHETIC_GH_TOKEN}\n`,
+            },
+            prepare: (root: string) => initGitAndCommit(root, [".gitleaks.toml", ".gitignore", "clean.txt"]),
+            postPass: (detail: string) =>
+              detail.includes("0 leaks found")
+                ? null
+                : `gitleaks: unexpected pass detail: ${detail}`,
+          },
+        ]
+      : []),
   ];
 }

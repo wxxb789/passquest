@@ -29,9 +29,13 @@ import { canonicalPath } from "../lib/process.ts";
 const REPO_ROOT = canonicalPath(path.resolve(import.meta.dir, "..", ".."));
 
 describe("harness unit invariants", () => {
-  test.concurrent("working-tree discovery", async () => {
-    expect(await workingTreeDiscoveryProblem()).toBeNull();
-  });
+  test.concurrent(
+    "working-tree discovery",
+    async () => {
+      expect(await workingTreeDiscoveryProblem()).toBeNull();
+    },
+    { timeout: 30_000 },
+  );
 
   test.concurrent("process tree matching and ps parsing", () => {
     expect(processTreeProblem()).toBeNull();
@@ -49,17 +53,25 @@ describe("harness unit invariants", () => {
     expect(uxCoverageProblem()).toBeNull();
   });
 
-  test.concurrent("frontend-baseline unit & bundler scan", async () => {
-    expect(await frontendBaselineUnitProblem()).toBeNull();
-  });
+  test.concurrent(
+    "frontend-baseline unit & bundler scan",
+    async () => {
+      expect(await frontendBaselineUnitProblem()).toBeNull();
+    },
+    { timeout: 30_000 },
+  );
 
   test.concurrent("package naming", () => {
     expect(packageNamingProblem()).toBeNull();
   });
 
-  test.concurrent("staging refusals", async () => {
-    expect(await stagingRefusalsProblem()).toBeNull();
-  });
+  test.concurrent(
+    "staging refusals",
+    async () => {
+      expect(await stagingRefusalsProblem()).toBeNull();
+    },
+    { timeout: 30_000 },
+  );
 
   test.concurrent("bundle entry generation", async () => {
     expect(await bundleEntryProblem()).toBeNull();

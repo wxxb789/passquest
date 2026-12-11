@@ -4,11 +4,15 @@ import path from "node:path";
 
 import { bundleFrontend } from "../../lib/desktop.ts";
 import { resolve } from "../../lib/repo.ts";
-import { ALLOWLIST, frontendBaseline, scanVendor } from "../frontend-baseline.ts";
+import { ALLOWLIST, FRONTEND_ALLOWLIST_PATH, frontendBaseline, scanVendor } from "../frontend-baseline.ts";
 import type { AllowlistEntry } from "../frontend-baseline.ts";
 import type { BrokenCase } from "./fixture.ts";
 
+const HARNESS_REPO_ROOT = path.resolve(import.meta.dir, "..", "..", "..");
+const SHIPPED_ALLOWLIST_JSON = readFileSync(resolve(HARNESS_REPO_ROOT, FRONTEND_ALLOWLIST_PATH), "utf8");
+
 const BASELINE: Record<string, string> = {
+  [FRONTEND_ALLOWLIST_PATH]: SHIPPED_ALLOWLIST_JSON,
   "desktop/web/tsconfig.json": JSON.stringify({
     compilerOptions: {
       target: "ES2024",
@@ -35,6 +39,7 @@ const BASELINE: Record<string, string> = {
 };
 
 const TRACKED = [
+  FRONTEND_ALLOWLIST_PATH,
   "desktop/web/tsconfig.json",
   "desktop/web/README.md",
   "desktop/web/src/main.ts",
@@ -228,6 +233,18 @@ export const frontendBaselineCases = (): BrokenCase[] => [
       );
       return built ? null : `frontend-baseline: Bun kept the case-varied construct and the built scan did not reject it: ${failures.join(" | ")}`;
     },
+  },
+  {
+    gate: frontendBaseline,
+    label: "frontend baseline: missing waiver file fails closed",
+    files: Object.fromEntries(
+      Object.entries(BASELINE).filter(([file]) => file !== FRONTEND_ALLOWLIST_PATH),
+    ),
+    tracked: TRACKED.filter((file) => file !== FRONTEND_ALLOWLIST_PATH),
+    postFail: (failures) =>
+      failures.some((line) => line.includes(`${FRONTEND_ALLOWLIST_PATH} is missing`))
+        ? null
+        : `frontend-baseline: missing waiver file did not fail closed: ${failures.join(" | ")}`,
   },
 ];
 

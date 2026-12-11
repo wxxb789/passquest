@@ -2,7 +2,7 @@
 import path from "node:path";
 
 import { gateGroups, gates } from "./gates/index.ts";
-import { groupProblems, workflowGroups } from "./lib/gate-groups.ts";
+import { groupProblems, unpinnedWorkflowActions, workflowGroups } from "./lib/gate-groups.ts";
 import { canonicalPath } from "./lib/process.ts";
 import { context, resolve } from "./lib/repo.ts";
 import type { Gate, GateContext, GateResult, GateStatus } from "./lib/types.ts";
@@ -317,7 +317,10 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
   // Every run first proves that the groups and the workflow matrix still cover every gate exactly
   // once on every runner, so a local full gate catches a gate that CI would drop.
   const workflow = workflowGroups(resolve(root, ".github/workflows/gate.yml"));
-  const problems = typeof workflow === "string" ? [workflow] : groupProblems(gates, gateGroups, workflow);
+  const problems = [
+    ...(typeof workflow === "string" ? [workflow] : groupProblems(gates, gateGroups, workflow)),
+    ...unpinnedWorkflowActions(resolve(root, ".github/workflows")),
+  ];
   if (problems.length > 0) {
     process.stderr.write("gate groups do not cover every gate exactly once in CI:\n");
     for (const problem of problems) process.stderr.write(`  ${problem}\n`);
