@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "construct": "-webkit-font-smoothing",
+      "side": "source",
+      "tokens": ["-webkit-font-smoothing"],
+      "reason": "WebKit-only property by design; no standard equivalent keeps the design's antialiased text weight"
+    },
+    {
+      "construct": "-webkit-scrollbar",
+      "side": "source",
+      "tokens": ["-webkit-scrollbar", "-webkit-scrollbar-button", "-webkit-scrollbar-corner"],
+      "reason": "WebKit's scrollbar pseudo-element family; no standard equivalent gives the design's 8 px thumb"
+    },
+    {
+      "construct": "-webkit-scrollbar-track",
+      "side": "source",
+      "tokens": ["-webkit-scrollbar-track"],
+      "reason": "WebKit's scrollbar pseudo-element family; no standard equivalent gives the design's 8 px thumb"
+    },
+    {
+      "construct": "-webkit-scrollbar-thumb",
+      "side": "source",
+      "tokens": ["-webkit-scrollbar-thumb"],
+      "reason": "WebKit's scrollbar pseudo-element family; no standard equivalent gives the design's 8 px thumb"
+    }
+  ]
+}

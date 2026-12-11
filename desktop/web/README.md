@@ -130,4 +130,4 @@ src/api/client.ts   StudyApi = the generated `Study` client, called through wind
   localized title and next step (`components/failure.ts`); the core's message folds into a
   `[data-raw]` details line. Registry names and model ids carry `translate="no"`.
 - Each audited state marks its one primary action with `data-primary` (desktop-ux gate,
-  `.harness/ux-allow.json`); after a route change focus lands on `#stage`, never on `<body>`.
+  `.harness/waivers/ux-allow.json`); after a route change focus lands on `#stage`, never on `<body>`.

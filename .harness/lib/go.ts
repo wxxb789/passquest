@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { executable, run } from "./process.ts";
+import { canonicalPath, executable, run } from "./process.ts";
 import type { RunResult } from "./process.ts";
 import { resolve } from "./repo.ts";
 import type { GateContext } from "./types.ts";
@@ -27,26 +27,51 @@ export function goPackagePatterns(ctx: GateContext): string[] {
   return existsSync(resolve(ctx.root, tools)) ? ["./...", `./${tools}/...`] : ["./..."];
 }
 
-const cliBuilds = new Map<string, Promise<{ binary: string } | { failure: string }>>();
+const cachedBinaries = new Map<string, Promise<{ binary: string } | { failure: string }>>();
 
 /**
- * Builds `./cmd/passquest` from `ctx.root` once per gate process and root: every later caller with the
- * same root gets the same binary (the build of the tree being gated), a fixture root builds its own.
- * The binary lives in a temp dir that this process removes when it exits; no gate may delete it.
+ * Builds a Go package once per gate process and canonical root: every later caller with the same
+ * `(root, pkg)` pair shares the compiled binary, while fixture roots build their own. The binary
+ * lives in a temp dir cleaned up on process exit; no gate may delete it.
  * A failed build resolves to its output, so each gate keeps its own failure text.
  */
-export function buildCLI(ctx: GateContext): Promise<{ binary: string } | { failure: string }> {
-  const root = path.resolve(ctx.root);
-  let build = cliBuilds.get(root);
+export function buildGoBinary(
+  ctx: GateContext,
+  pkg: string,
+  binaryName: string,
+): Promise<{ binary: string } | { failure: string }> {
+  const root = canonicalPath(ctx.root);
+  const key = `${root}\0${pkg}`;
+  let build = cachedBinaries.get(key);
   if (!build) {
     build = (async () => {
-      const dir = mkdtempSync(path.join(tmpdir(), "passquest-cli-"));
+      const dir = mkdtempSync(path.join(tmpdir(), `passquest-${binaryName}-`));
       process.once("exit", () => rmSync(dir, { recursive: true, force: true }));
-      const binary = path.join(dir, executable("passquest"));
-      const result = await runGo(ctx, ["build", "-o", binary, "./cmd/passquest"]);
+      const binary = path.join(dir, executable(binaryName));
+      const result = await runGo(ctx, ["build", "-o", binary, pkg]);
       return result.code === 0 ? { binary } : { failure: `${result.stdout}${result.stderr}`.trim() };
     })();
-    cliBuilds.set(root, build);
+    cachedBinaries.set(key, build);
   }
   return build;
+}
+
+/** Builds `./cmd/passquest` once per gate process and root. */
+export function buildCLI(ctx: GateContext): Promise<{ binary: string } | { failure: string }> {
+  return buildGoBinary(ctx, "./cmd/passquest", "passquest");
+}
+
+const HARNESS_REPO_ROOT = canonicalPath(path.resolve(import.meta.dir, "..", ".."));
+
+/**
+ * Builds a harness Go helper tool (`.harness/tools/<name>`) once per process
+ * from the harness repository root so `portable-paths` and `local-only` never
+ * recompile via `go run` on every gate or self-test invocation.
+ */
+export function buildHarnessTool(name: "pathtypo" | "urllits"): Promise<{ binary: string } | { failure: string }> {
+  return buildGoBinary(
+    { root: HARNESS_REPO_ROOT, workingTreeFiles: async () => [] },
+    `./.harness/tools/${name}`,
+    name,
+  );
 }

@@ -1,3 +1,7 @@
+import { closeSync, mkdtempSync, openSync, realpathSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+
 export interface RunOptions {
   cwd?: string;
   env?: Record<string, string>;
@@ -11,42 +15,160 @@ export interface RunOptions {
    */
   replaceEnv?: boolean;
   stdin?: string;
+  /** Hard deadline in milliseconds; when exceeded, the process tree is killed and `timedOut` is set. */
+  timeoutMs?: number;
 }
 
 export interface RunResult {
   code: number;
   stdout: string;
   stderr: string;
+  timedOut?: boolean;
 }
 
-/** Windows resolves tool names through PATHEXT only if the suffix is present. */
+/**
+ * Resolves an executable name via `Bun.which` (full PATHEXT lookup on Windows,
+ * finding `.exe`, `.cmd`, `.bat` shims instead of naively appending `.exe`).
+ * Falls back to `name` (or `${name}.exe` on Windows when no extension is present
+ * and `name` is a path to a binary being built) when not on PATH.
+ */
 export function executable(name: string): string {
+  if (name.includes("/") || name.includes("\\") || path.isAbsolute(name)) {
+    if (process.platform === "win32" && !/\.(exe|cmd|bat|com)$/i.test(name)) {
+      return `${name}.exe`;
+    }
+    return name;
+  }
+  const found = Bun.which(name);
+  if (found) return found;
   if (process.platform !== "win32") return name;
-  if (name.endsWith(".exe") || name.endsWith(".bat") || name.endsWith(".cmd")) return name;
+  if (/\.(exe|cmd|bat|com)$/i.test(name)) return name;
   return `${name}.exe`;
 }
 
-/** Spawn one process without a shell. A missing executable is a result, not a throw. */
+const MAX_CAPTURE_BYTES = 16 * 1024 * 1024;
+
+/**
+ * Returns the filesystem's canonical path (resolving 8.3 short paths on
+ * Windows such as `RUNNER~1` per harness-standard §10.5) when the path exists,
+ * or `path.resolve(target)` otherwise.
+ */
+export function canonicalPath(target: string): string {
+  const resolved = path.resolve(target);
+  try {
+    return realpathSync.native(resolved);
+  } catch {
+    return resolved;
+  }
+}
+
+/**
+ * Kills a process and its descendants cleanly across platforms without throwing.
+ * On Windows uses `taskkill /PID <pid> /T /F` (with `windowsHide: true`).
+ */
+export async function killProcessTree(pid: number): Promise<void> {
+  if (process.platform === "win32") {
+    try {
+      const killer = Bun.spawn({
+        cmd: [Bun.which("taskkill") ?? "taskkill.exe", "/PID", String(pid), "/T", "/F"],
+        stdin: "ignore",
+        stdout: "ignore",
+        stderr: "ignore",
+        windowsHide: true,
+      });
+      await killer.exited;
+    } catch {
+      // Best effort: process may already have exited.
+    }
+    return;
+  }
+  try {
+    process.kill(-pid, "SIGKILL");
+  } catch {
+    try {
+      process.kill(pid, "SIGKILL");
+    } catch {
+      // Already gone.
+    }
+  }
+}
+
+/**
+ * Resolve an executable for spawning, honoring `options.env.PATH` when provided.
+ */
+function resolveForSpawn(cmd: string, env: Record<string, string | undefined>): string {
+  if (cmd.includes("/") || cmd.includes("\\") || path.isAbsolute(cmd)) return cmd;
+  const pathEnv = env.PATH ?? env.Path;
+  const found = Bun.which(cmd, pathEnv !== undefined ? { PATH: pathEnv } : undefined);
+  return found ?? cmd;
+}
+
+/**
+ * Spawn one process without a shell. Captures stdout/stderr via temp files so a
+ * timed-out child whose grandchild inherits stdio pipes cannot hang waiting for
+ * pipe EOF on Windows (§10.3). A missing executable is a result, not a throw.
+ */
 export async function run(cmd: string, args: string[], options: RunOptions = {}): Promise<RunResult> {
+  const env: Record<string, string | undefined> = options.env
+    ? options.replaceEnv === true
+      ? options.env
+      : { ...process.env, ...options.env }
+    : process.env;
+  const resolved = resolveForSpawn(cmd, env);
+  const captureDir = mkdtempSync(path.join(tmpdir(), "passquest-run-"));
+  const stdoutPath = path.join(captureDir, "stdout.log");
+  const stderrPath = path.join(captureDir, "stderr.log");
+  let stdoutFd: number | null = null;
+  let stderrFd: number | null = null;
   let proc: Bun.Subprocess;
   try {
+    stdoutFd = openSync(stdoutPath, "w");
+    stderrFd = openSync(stderrPath, "w");
     proc = Bun.spawn({
-      cmd: [cmd, ...args],
+      cmd: [resolved, ...args],
       cwd: options.cwd,
       stdin: options.stdin === undefined ? "ignore" : new TextEncoder().encode(options.stdin),
-      stdout: "pipe",
-      stderr: "pipe",
-      env: options.env ? (options.replaceEnv === true ? options.env : { ...process.env, ...options.env }) : process.env,
+      stdout: stdoutFd,
+      stderr: stderrFd,
+      env,
+      windowsHide: true,
     });
+    // Parent closes its copies once inherited by the child so Windows can read/delete the files cleanly.
+    closeSync(stdoutFd);
+    stdoutFd = null;
+    closeSync(stderrFd);
+    stderrFd = null;
   } catch (error) {
+    if (stdoutFd !== null) try { closeSync(stdoutFd); } catch { /* ignore */ }
+    if (stderrFd !== null) try { closeSync(stderrFd); } catch { /* ignore */ }
+    rmSync(captureDir, { recursive: true, force: true });
     return { code: 127, stdout: "", stderr: error instanceof Error ? error.message : String(error) };
   }
-  const [stdout, stderr] = await Promise.all([
-    new Response(proc.stdout as ReadableStream).text(),
-    new Response(proc.stderr as ReadableStream).text(),
-  ]);
-  const code = await proc.exited;
-  return { code, stdout, stderr };
+  let timedOut = false;
+  let timer: Timer | undefined;
+  if (options.timeoutMs !== undefined && options.timeoutMs > 0) {
+    timer = setTimeout(() => {
+      timedOut = true;
+      void killProcessTree(proc.pid);
+    }, options.timeoutMs);
+  }
+  let code: number;
+  try {
+    code = await proc.exited;
+  } finally {
+    clearTimeout(timer);
+  }
+  try {
+    const [stdout, stderr] = await Promise.all([
+      Bun.file(stdoutPath).slice(0, MAX_CAPTURE_BYTES).text(),
+      Bun.file(stderrPath).slice(0, MAX_CAPTURE_BYTES).text(),
+    ]);
+    return timedOut ? { code: code === 0 ? 124 : code, stdout, stderr, timedOut: true } : { code, stdout, stderr };
+  } finally {
+    try {
+      rmSync(captureDir, { recursive: true, force: true });
+    } catch { /* ignore late-closing child handles */ }
+  }
 }
 
 /**

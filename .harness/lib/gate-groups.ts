@@ -48,6 +48,34 @@ export function workflowGroups(workflowPath: string): string[] | string {
   return group;
 }
 
+const SHA_PIN = /@[0-9a-f]{40}$/;
+
+/**
+ * Verifies every third-party `uses:` across `.github/workflows/*.yml` is pinned
+ * to a 40-character commit SHA (local `./` reusable workflows are exempt).
+ */
+export function unpinnedWorkflowActions(workflowDir: string): string[] {
+  const problems: string[] = [];
+  for (const file of [...new Bun.Glob("*.{yml,yaml}").scanSync({ cwd: workflowDir })].sort()) {
+    const doc = Bun.YAML.parse(readFileSync(`${workflowDir}/${file}`, "utf8")) as {
+      jobs?: Record<string, { uses?: unknown; steps?: Array<{ uses?: unknown }> }>;
+    } | null;
+    for (const [jobName, job] of Object.entries(doc?.jobs ?? {})) {
+      const refs: Array<{ label: string; ref: unknown }> = [
+        { label: `jobs.${jobName}.uses`, ref: job?.uses },
+        ...(job?.steps ?? []).map((step, i) => ({ label: `jobs.${jobName}.steps[${i}].uses`, ref: step?.uses })),
+      ];
+      for (const { label, ref } of refs) {
+        if (typeof ref !== "string" || ref.startsWith("./")) continue;
+        if (!SHA_PIN.test(ref)) {
+          problems.push(`.github/workflows/${file} ${label}: unpinned action ${ref}`);
+        }
+      }
+    }
+  }
+  return problems;
+}
+
 /**
  * Why the declared groups cannot stand in for the full gate: a gate in no group or in two, a group
  * holding a gate the runner does not declare, or a workflow matrix that does not list exactly the

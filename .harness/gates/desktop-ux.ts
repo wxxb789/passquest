@@ -44,7 +44,7 @@ import {
  * Q-0012-01). On a database seeded through the CLI and the window itself, it
  * audits each state below in light/dark × zh/en at each size with the in-page
  * library of .harness/lib/ux-page.ts. Every run first proves the library on
- * planted defects. A finding fails the gate unless .harness/ux-allow.json names
+ * planted defects. A finding fails the gate unless .harness/waivers/ux-allow.json names
  * it with a reason; an allowlist entry that matches nothing fails too, so the
  * list can only shrink.
  *
@@ -55,7 +55,7 @@ export const UX_SIZES: ReadonlyArray<readonly [number, number]> = [
   [1280, 800],
   [1440, 844],
 ];
-const ALLOWLIST = ".harness/ux-allow.json";
+const ALLOWLIST = ".harness/waivers/ux-allow.json";
 const MODES = ["light-zh", "light-en", "dark-zh", "dark-en"];
 /** Every state PART_ONE and PART_TWO audit; each must be audited once per mode at each size. */
 export const UX_STATES = [

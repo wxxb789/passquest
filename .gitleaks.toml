@@ -1,0 +1,10 @@
+title = "Pass Quest gitleaks configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Test fixtures and harness self-test synthetic cases"
+paths = [
+  '''^\.harness/gates/self-test/''',
+]

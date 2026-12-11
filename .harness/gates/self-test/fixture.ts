@@ -38,7 +38,7 @@ export const NOTE_SMOKE_SOURCES = ["go.mod", "go.sum", "cmd", "internal", "agent
 /** desktop-smoke also builds and drives the real window, so its cases copy the page too. */
 export const DESKTOP_SMOKE_SOURCES = [...NOTE_SMOKE_SOURCES, "desktop", "mygo.json"];
 /** desktop-ux also bundles the frontend, reads its allowlist and compares the app version the row shows with mygo.json. */
-export const DESKTOP_UX_SOURCES = [...NOTE_SMOKE_SOURCES, "desktop", ".harness/ux-allow.json", "mygo.json"];
+export const DESKTOP_UX_SOURCES = [...NOTE_SMOKE_SOURCES, "desktop", ".harness/waivers/ux-allow.json", "mygo.json"];
 
 function copyTree(from: string, to: string): number {
   let copied = 0;

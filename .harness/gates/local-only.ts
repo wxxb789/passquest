@@ -1,8 +1,7 @@
 import { existsSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 
-import { goPackagePatterns, hasGoMod, runGo } from "../lib/go.ts";
-import { executable, outputLines, run } from "../lib/process.ts";
+import { buildHarnessTool, goPackagePatterns, hasGoMod, runGo } from "../lib/go.ts";
+import { outputLines, run } from "../lib/process.ts";
 import { readEach, resolve } from "../lib/repo.ts";
 import { UPDATE_ENDPOINT, UPDATE_RELEASES_PREFIX } from "../lib/update-endpoint.ts";
 import { fail, pass, skip } from "../lib/types.ts";
@@ -74,8 +73,6 @@ export function endpointDriftProblems(endpoint: string = UPDATE_ENDPOINT, prefix
     .map(({ name, value, want }) => `${UPDATE_ENDPOINT_SOURCE}: ${name} drifted: ${JSON.stringify(value)}, want ${JSON.stringify(want)}`);
 }
 
-/** The go/parser tool (.harness/tools/urllits) that reports the real http(s) literals. */
-const URL_LITERAL_TOOL = fileURLToPath(new URL("../tools/urllits/main.go", import.meta.url));
 /** `<file>:<line>: "<literal>"`, tolerating a Windows drive letter in the path. */
 const URL_LITERAL_LINE = /^(?:[A-Za-z]:)?[^:]+:\d+: (".*")$/;
 /**
@@ -202,10 +199,14 @@ export const localOnly: Gate = {
       if (literalFiles.length === 0) {
         problems.push("internal/update: no non-test Go file in the working tree to read the constant endpoint from");
       } else {
-        const scan = await run(executable("go"), ["run", URL_LITERAL_TOOL, "-files"], {
-          cwd: ctx.root,
-          stdin: `${literalFiles.join("\n")}\n`,
-        });
+        const tool = await buildHarnessTool("urllits");
+        const scan =
+          "failure" in tool
+            ? { code: 1, stdout: "", stderr: tool.failure }
+            : await run(tool.binary, ["-files"], {
+                cwd: ctx.root,
+                stdin: `${literalFiles.join("\n")}\n`,
+              });
         if (scan.code !== 0) {
           // A read failure is one more problem: the findings above and the
           // marker scan below are reported with it, never instead of it.

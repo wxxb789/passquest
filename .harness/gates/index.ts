@@ -7,17 +7,17 @@ import { baseline } from "./baseline.ts";
 import { desktopSmoke } from "./desktop-smoke.ts";
 import { desktopUx } from "./desktop-ux.ts";
 import { docsLinks } from "./docs-links.ts";
+import { eol } from "./eol.ts";
 import { findSmoke } from "./find-smoke.ts";
 import { frontendBaseline } from "./frontend-baseline.ts";
-import { goBuild } from "./go-build.ts";
+import { gitleaks } from "./gitleaks.ts";
+import { goBuild, goTidy, goVet, gofmt } from "./go-checks.ts";
 import { goTest } from "./go-test.ts";
-import { goTidy } from "./go-tidy.ts";
-import { goVet } from "./go-vet.ts";
-import { gofmt } from "./gofmt.ts";
 import { goldenContract } from "./golden-contract.ts";
 import { importSmoke } from "./import-smoke.ts";
 import { installGuide } from "./install-guide.ts";
 import { localOnly } from "./local-only.ts";
+import { lockfileHygiene } from "./lockfile-hygiene.ts";
 import { noteSmoke } from "./note-smoke.ts";
 import { packageSmoke } from "./package-smoke.ts";
 import { portablePaths } from "./portable-paths.ts";
@@ -35,9 +35,12 @@ export const gates: Gate[] = [
   goBuild,
   goTest,
   goTidy,
+  eol,
+  lockfileHygiene,
   docsLinks,
   installGuide,
   secrets,
+  gitleaks,
   localOnly,
   frontendBaseline,
   baseline,

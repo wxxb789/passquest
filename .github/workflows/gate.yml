@@ -38,23 +38,59 @@ jobs:
     steps:
       # Depth 2 keeps the clone shallow while leaving the pull request's base
       # commit reachable as HEAD^1, which the golden-contract gate diffs against.
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 2
 
-      - uses: actions/setup-go@v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         if: ${{ hashFiles('go.mod') != '' }}
         with:
           go-version-file: go.mod
           cache: true
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: 1.4.5
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: "26.14.0"
+
+      - name: Install gitleaks
+        if: matrix.group == 'core' || matrix.group == 'self-test'
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="8.30.1"
+          case "${RUNNER_OS}-${RUNNER_ARCH}" in
+            Linux-X64)
+              asset="gitleaks_${version}_linux_x64.tar.gz"
+              sha="551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+              ;;
+            macOS-ARM64)
+              asset="gitleaks_${version}_darwin_arm64.tar.gz"
+              sha="b40ab0ae55c505963e365f271a8d3846efbc170aa17f2607f13df610a9aeb6a5"
+              ;;
+            Windows-X64)
+              asset="gitleaks_${version}_windows_x64.zip"
+              sha="d29144deff3a68aa93ced33dddf84b7fdc26070add4aa0f4513094c8332afc4e"
+              ;;
+            *) echo "::error::unsupported runner ${RUNNER_OS}-${RUNNER_ARCH} for gitleaks"; exit 1 ;;
+          esac
+          dir="$RUNNER_TEMP/gitleaks-bin"
+          mkdir -p "$dir"
+          curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v${version}/${asset}" -o "$dir/$asset"
+          if command -v sha256sum >/dev/null 2>&1; then
+            echo "${sha}  $dir/$asset" | sha256sum -c -
+          else
+            echo "${sha}  $dir/$asset" | shasum -a 256 -c -
+          fi
+          if [[ "$asset" == *.zip ]]; then
+            unzip -q "$dir/$asset" -d "$dir"
+          else
+            tar -xzf "$dir/$asset" -C "$dir"
+          fi
+          echo "$dir" >> "$GITHUB_PATH"
 
       # The desktop smoke launches a hidden MyGo window: WebKitGTK 4.1 (which pulls
       # in GTK 3) is loaded at window creation, and the runner has no display.
@@ -111,7 +147,7 @@ jobs:
       # A failed job keeps its full gate output, readable without a re-run.
       - name: Upload gate output
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: gate-output-${{ matrix.os }}-${{ matrix.group }}
           path: ${{ runner.temp }}/gate-output.log
@@ -126,7 +162,7 @@ jobs:
       # package fails this step rather than passing silently.
       - name: Upload package
         if: ${{ !cancelled() && matrix.group == 'package' }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: package-${{ matrix.os }}
           path: |
