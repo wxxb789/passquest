@@ -1,10 +1,10 @@
 name: cask
 
 # Keeps the Homebrew tap's cask in step with the published releases and proves
-# the install on macOS (goal 0017). `harness/tools/cask-publish.ts` renders
+# the install on macOS (goal 0017). `.harness/tools/cask-publish.ts` renders
 # `.github/homebrew-cask-template.rb` with the release's own SHA-256 and, only
 # on the push path, commits `Casks/pass-quest.rb` to wxxb789/homebrew-tap with
-# the HOMEBREW_TAP_DEPLOY_KEY secret. `harness/tools/cask-install.ts` then
+# the HOMEBREW_TAP_DEPLOY_KEY secret. `.harness/tools/cask-install.ts` then
 # installs that cask from the tap on a macOS runner and asserts it: no
 # quarantine flag, the app boots through the smoke hook, uninstall quits the
 # running app, --zap removes the bundle and every path the cask's zap trash:
@@ -30,23 +30,23 @@ on:
       # tools themselves: a change to any file they load must re-run this
       # workflow, or a break in one of them would sit unnoticed until the next
       # release.
-      - harness/lib/cask.ts
-      - harness/lib/desktop.ts
-      - harness/lib/desktop-page.ts
-      - harness/lib/go.ts
-      - harness/lib/hash.ts
-      - harness/lib/json.ts
-      - harness/lib/process.ts
-      - harness/lib/repo.ts
-      - harness/lib/types.ts
-      - harness/lib/ux-page.ts
-      - harness/lib/ux-titlebar.ts
-      - harness/gates/desktop-smoke/boot.ts
-      - harness/gates/desktop-smoke/scenario.ts
-      - harness/tools/cask-*.ts
+      - .harness/lib/cask.ts
+      - .harness/lib/desktop.ts
+      - .harness/lib/desktop-page.ts
+      - .harness/lib/go.ts
+      - .harness/lib/hash.ts
+      - .harness/lib/json.ts
+      - .harness/lib/process.ts
+      - .harness/lib/repo.ts
+      - .harness/lib/types.ts
+      - .harness/lib/ux-page.ts
+      - .harness/lib/ux-titlebar.ts
+      - .harness/gates/desktop-smoke/boot.ts
+      - .harness/gates/desktop-smoke/scenario.ts
+      - .harness/tools/cask-*.ts
       # `cask-publish.ts` reads the pinned render for its dry-run byte
       # comparison, so a change to it is a change to a file the tools load.
-      - harness/gates/testdata/pass-quest-0.15.0.rb
+      - .harness/gates/testdata/pass-quest-0.15.0.rb
       - mygo.json
   release:
     types: [published]
@@ -119,7 +119,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.mode.outputs.tag }}
-        run: bun harness/tools/cask-publish.ts --tag "$TAG"
+        run: bun .harness/tools/cask-publish.ts --tag "$TAG"
 
       # The pushed path: a published release, or a manual dispatch with
       # push=true. The deploy key exists only in this step's environment.
@@ -129,7 +129,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           HOMEBREW_TAP_DEPLOY_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
           TAG: ${{ steps.mode.outputs.tag }}
-        run: bun harness/tools/cask-publish.ts --tag "$TAG" --push
+        run: bun .harness/tools/cask-publish.ts --tag "$TAG" --push
 
   install:
     name: install from the tap (macOS)
@@ -154,17 +154,17 @@ jobs:
       # trusts only that item), audited last so the behavioural evidence is in
       # the log even when the audit finds something.
       - name: Install from the tap and assert every behaviour
-        run: bun harness/tools/cask-install.ts
+        run: bun .harness/tools/cask-install.ts
 
       # One mutant per assertion that could be vacuous: each writes the tap's
       # cask with one feature removed into a scratch `--no-git` tap, installs
       # it fully qualified, and fails the step unless the matching assertion
       # catches the removal.
       - name: "Mutant — no postflight_steps (the quarantine flag must survive)"
-        run: bun harness/tools/cask-install.ts --mutant quarantine
+        run: bun .harness/tools/cask-install.ts --mutant quarantine
 
       - name: "Mutant — no zap trash: (the data directory must survive)"
-        run: bun harness/tools/cask-install.ts --mutant zap
+        run: bun .harness/tools/cask-install.ts --mutant zap
 
       - name: "Mutant — no quit: (the app must survive the uninstall)"
-        run: bun harness/tools/cask-install.ts --mutant quit
+        run: bun .harness/tools/cask-install.ts --mutant quit

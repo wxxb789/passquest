@@ -1,12 +1,12 @@
 # The cask the release job renders and pushes to the tap `wxxb789/homebrew-tap`
-# (goal 0017): `harness/lib/cask.ts` substitutes the two at-sign placeholders
-# below with the release's values, and `harness/tools/cask-publish.ts` writes
+# (goal 0017): `.harness/lib/cask.ts` substitutes the two at-sign placeholders
+# below with the release's values, and `.harness/tools/cask-publish.ts` writes
 # `Casks/pass-quest.rb`. The template is not a cask itself and Homebrew never
 # reads it. Do not name the placeholders in a comment: the substitution is
 # text-wide, and a rendered header that reads like a version is noise.
 #
 # The placeholders below are at-sign tokens with an uppercase name, deliberately
-# not {{...}}: `harness/lib/cask.ts` holds the reason (Homebrew's install-step
+# not {{...}}: `.harness/lib/cask.ts` holds the reason (Homebrew's install-step
 # runner expands its own {{...}} tokens and leaves an unknown one silently in
 # place) and the LEFTOVER check that fails the gate on a leftover at-sign token.
 cask "pass-quest" do

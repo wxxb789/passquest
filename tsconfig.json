@@ -11,5 +11,5 @@
     "types": ["bun"],
     "allowImportingTsExtensions": true
   },
-  "include": ["harness/**/*.ts"]
+  "include": [".harness/**/*.ts"]
 }

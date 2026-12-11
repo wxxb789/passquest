@@ -27,7 +27,7 @@ Pushing a version tag builds a release; publishing it is the owner's decision. T
 4. Review the draft on GitHub (files, notes), then press **Publish release**. Until then nobody sees
    it, and the app's update check does not find it. The check reads `/releases/latest`, which excludes
    drafts.
-5. After publishing, point `PREVIOUS_RELEASE_COMMIT` in `harness/gates/package-smoke/upgrade.ts` at
+5. After publishing, point `PREVIOUS_RELEASE_COMMIT` in `.harness/gates/package-smoke/upgrade.ts` at
    the new tag's full commit id. The next change's forward-upgrade check then starts from the
    release learners actually have. Merge that change like any other.
 6. The cask follows the release. Publishing the draft starts the `cask` workflow

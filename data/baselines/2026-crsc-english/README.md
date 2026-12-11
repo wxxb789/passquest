@@ -49,6 +49,6 @@ tesseract /tmp/p.png stdout -l eng+chi_sim --psm 6                              
 
 This recipe documents how the committed text was produced; the app never runs OCR. Import is a Go
 product surface (`passquest import`) with page provenance, review state and append-only text
-revisions. The Bun harness gate `harness/gates/baseline.ts` checks these manifest counts and page
-files, and `harness/gates/import-smoke.ts` uses a separately authored redistributable fixture rather
+revisions. The Bun harness gate `.harness/gates/baseline.ts` checks these manifest counts and page
+files, and `.harness/gates/import-smoke.ts` uses a separately authored redistributable fixture rather
 than this material.

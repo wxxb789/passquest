@@ -20,7 +20,7 @@ concurrency:
 jobs:
   # One job per OS and gate group, so a failure costs one group's wall time and "Re-run failed jobs"
   # repeats only that group. `bun run gate --group` refuses to run unless this matrix lists exactly
-  # the groups declared in harness/gates/index.ts and every gate is in one of them.
+  # the groups declared in .harness/gates/index.ts and every gate is in one of them.
   gate:
     name: gate (${{ matrix.os }}, ${{ matrix.group }})
     strategy:
