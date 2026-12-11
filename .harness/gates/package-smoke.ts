@@ -205,33 +205,19 @@ function strippedPath(temp: string): string {
 
 /** Every `passquest.sqlite` under a tree; the data must never land under the install. */
 function databasesUnder(dir: string): string[] {
-  const found: string[] = [];
-  if (!existsSync(dir)) return found;
-  const walk = (current: string): void => {
-    for (const entry of readdirSync(current, { withFileTypes: true })) {
-      const child = path.join(current, entry.name);
-      if (entry.isDirectory()) walk(child);
-      else if (entry.name === "passquest.sqlite") found.push(child);
-    }
-  };
-  walk(dir);
-  return found;
+  if (!existsSync(dir)) return [];
+  return [...new Bun.Glob("**/passquest.sqlite").scanSync({ cwd: dir, dot: true })].map((rel) =>
+    path.join(dir, ...rel.split(/[\\/]/)),
+  );
 }
 
 /** A tree's files and their bytes as one digest: paths, sizes and content hashes, in path order. */
 function treeDigest(dir: string): string {
   const hash = createHash("sha256");
-  const files: string[] = [];
-  const walk = (current: string, prefix: string): void => {
-    for (const entry of readdirSync(current, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
-      const child = path.join(current, entry.name);
-      const relative = prefix === "" ? entry.name : `${prefix}/${entry.name}`;
-      if (entry.isDirectory()) walk(child, relative);
-      else files.push(relative);
-    }
-  };
-  walk(dir, "");
-  for (const file of files.sort()) {
+  const files = [...new Bun.Glob("**/*").scanSync({ cwd: dir, dot: true, onlyFiles: true })]
+    .map((rel) => rel.replace(/\\/g, "/"))
+    .sort();
+  for (const file of files) {
     const full = path.join(dir, ...file.split("/"));
     hash.update(file);
     hash.update(String(statSync(full).size));

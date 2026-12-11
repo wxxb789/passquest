@@ -1,4 +1,4 @@
-export type GateStatus = "pass" | "fail" | "skip";
+export type GateStatus = "pass" | "fail" | "skip" | "boundary";
 
 export interface GateContext {
   root: string;
@@ -15,6 +15,8 @@ export interface GateResult {
 export interface Gate {
   id: string;
   title: string;
+  /** Optional gates may legally return `skip` or `boundary` without failing the run. Default: false (required). */
+  optional?: boolean;
   run: (ctx: GateContext) => Promise<GateResult>;
 }
 
@@ -28,4 +30,8 @@ export function fail(failures: string[], detail?: string): GateResult {
 
 export function skip(reason: string): GateResult {
   return { status: "skip", skipReason: reason };
+}
+
+export function boundary(reason: string): GateResult {
+  return { status: "boundary", skipReason: reason };
 }

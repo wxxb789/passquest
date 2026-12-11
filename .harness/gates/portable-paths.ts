@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 
-import { executable, outputLines, run } from "../lib/process.ts";
+import { buildHarnessTool } from "../lib/go.ts";
+import { outputLines, run } from "../lib/process.ts";
 import { resolve } from "../lib/repo.ts";
 import { fail, pass } from "../lib/types.ts";
 import type { Gate } from "../lib/types.ts";
@@ -15,7 +15,6 @@ import type { Gate } from "../lib/types.ts";
  * string data carries `// portable-paths: allow <why>` on the literal's own line,
  * and that marker covers that line only.
  */
-const TOOL = fileURLToPath(new URL("../tools/pathtypo/main.go", import.meta.url));
 
 /** `<file>:<line>: "<literal>"`, tolerating a Windows drive letter in the path. */
 function isHit(line: string): boolean {
@@ -29,7 +28,9 @@ export const portablePaths: Gate = {
     // The working-tree list is a snapshot shared by the run: a Go file removed since then is skipped.
     const files = (await ctx.workingTreeFiles()).filter((file) => file.endsWith(".go") && existsSync(resolve(ctx.root, file)));
     if (files.length === 0) return fail(["no Go files in the working tree"]);
-    const result = await run(executable("go"), ["run", TOOL, "-files"], {
+    const tool = await buildHarnessTool("pathtypo");
+    if ("failure" in tool) return fail(["pathtypo failed to build:", tool.failure]);
+    const result = await run(tool.binary, ["-files"], {
       cwd: ctx.root,
       stdin: `${files.join("\n")}\n`,
     });

@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -11,6 +11,7 @@ import type { Gate, GateContext } from "../lib/types.ts";
 const FRONTEND = "desktop/web";
 const TSCONFIG = `${FRONTEND}/tsconfig.json`;
 const README = `${FRONTEND}/README.md`;
+export const FRONTEND_ALLOWLIST_PATH = ".harness/waivers/frontend-baseline-allow.json";
 
 // Q-0019-01's pinned values; the README's engine-baseline section must carry them too.
 const TARGET = "ES2024";
@@ -27,33 +28,46 @@ export interface AllowlistEntry {
   fires: (token: string) => boolean;
 }
 
-export const ALLOWLIST: AllowlistEntry[] = [
-  {
-    construct: "-webkit-font-smoothing",
-    side: "source",
-    reason:
-      "WebKit-only property by design; no standard equivalent keeps the design's antialiased text weight",
-    fires: (token) => token === "-webkit-font-smoothing",
-  },
-  {
-    construct: "-webkit-scrollbar",
-    side: "source",
-    reason: "WebKit's scrollbar pseudo-element family; no standard equivalent gives the design's 8 px thumb",
-    fires: (token) => ["-webkit-scrollbar", "-webkit-scrollbar-button", "-webkit-scrollbar-corner"].includes(token),
-  },
-  {
-    construct: "-webkit-scrollbar-track",
-    side: "source",
-    reason: "WebKit's scrollbar pseudo-element family; no standard equivalent gives the design's 8 px thumb",
-    fires: (token) => token === "-webkit-scrollbar-track",
-  },
-  {
-    construct: "-webkit-scrollbar-thumb",
-    side: "source",
-    reason: "WebKit's scrollbar pseudo-element family; no standard equivalent gives the design's 8 px thumb",
-    fires: (token) => token === "-webkit-scrollbar-thumb",
-  },
-];
+interface WaiverFile {
+  version?: unknown;
+  entries?: unknown;
+}
+
+/** Loads typed vendor-prefix waiver entries from `.harness/waivers/frontend-baseline-allow.json`. */
+export function loadFrontendAllowlist(root: string): { entries: AllowlistEntry[] } | { error: string } {
+  const file = resolve(root, FRONTEND_ALLOWLIST_PATH);
+  if (!existsSync(file)) return { error: `${FRONTEND_ALLOWLIST_PATH} is missing` };
+  let doc: WaiverFile;
+  try {
+    doc = JSON.parse(readFileSync(file, "utf8")) as WaiverFile;
+  } catch (error) {
+    return { error: `${FRONTEND_ALLOWLIST_PATH} is not JSON: ${error instanceof Error ? error.message : String(error)}` };
+  }
+  if (doc.version !== 1 || !Array.isArray(doc.entries)) {
+    return { error: `${FRONTEND_ALLOWLIST_PATH}: expected version 1 and entries array` };
+  }
+  const entries: AllowlistEntry[] = [];
+  for (const [index, raw] of doc.entries.entries()) {
+    const row = (raw ?? {}) as Record<string, unknown>;
+    const construct = typeof row.construct === "string" ? row.construct.trim() : "";
+    const side = row.side === "source" || row.side === "built" ? row.side : null;
+    const reason = typeof row.reason === "string" ? row.reason.trim() : "";
+    const tokens = Array.isArray(row.tokens) && row.tokens.every((t) => typeof t === "string") ? (row.tokens as string[]) : null;
+    if (!construct || !side || !reason || !tokens || tokens.length === 0) {
+      return { error: `${FRONTEND_ALLOWLIST_PATH}: entry ${index} needs construct, side, reason and non-empty tokens` };
+    }
+    const allowed = new Set(tokens);
+    entries.push({ construct, side, reason, fires: (token) => allowed.has(token) });
+  }
+  return { entries };
+}
+
+const HARNESS_REPO_ROOT = path.resolve(import.meta.dir, "..", "..");
+const loadedDefault = loadFrontendAllowlist(HARNESS_REPO_ROOT);
+if ("error" in loadedDefault) {
+  throw new Error(loadedDefault.error);
+}
+export const ALLOWLIST: AllowlistEntry[] = loadedDefault.entries;
 
 export interface VendorScan {
   violations: string[];
@@ -105,13 +119,12 @@ interface SideScan {
   tokens: number;
 }
 
-async function sourceProblems(root: string): Promise<SideScan> {
-  const files = readdirSync(resolve(root, FRONTEND), { recursive: true, encoding: "utf8" })
-    .map((file) => file.split(path.sep).join("/"))
-    .filter((file) => SCANNED.test(file))
-    .map((file) => `${FRONTEND}/${file}`)
+async function sourceProblems(ctx: GateContext, allowlist: AllowlistEntry[]): Promise<SideScan> {
+  const prefix = `${FRONTEND}/`;
+  const files = (await ctx.workingTreeFiles())
+    .filter((file) => file.startsWith(prefix) && SCANNED.test(file))
     .sort();
-  const scan = scanVendor(files, await readEach(root, files), ALLOWLIST, "source");
+  const scan = scanVendor(files, await readEach(ctx.root, files), allowlist, "source");
   return {
     tokens: scan.tokens,
     problems: [
@@ -121,18 +134,18 @@ async function sourceProblems(root: string): Promise<SideScan> {
   };
 }
 
-async function builtProblems(ctx: GateContext): Promise<SideScan> {
+async function builtProblems(ctx: GateContext, allowlist: AllowlistEntry[]): Promise<SideScan> {
   const outDir = mkdtempSync(path.join(tmpdir(), "passquest-frontend-baseline-"));
   try {
     const bundle = await bundleFrontend(ctx.root, outDir);
     if (bundle.code !== 0) {
       return { tokens: 0, problems: [`bun build ${FRONTEND_ENTRY} failed (exit ${bundle.code})`, ...outputLines(bundle)] };
     }
-    const files = readdirSync(outDir, { encoding: "utf8" })
+    const files = [...new Bun.Glob("*").scanSync({ cwd: outDir })]
       .filter((file) => SCANNED.test(file))
       .sort();
     if (files.length === 0) return { tokens: 0, problems: [`bun build ${FRONTEND_ENTRY} emitted no scanned file`] };
-    const scan = scanVendor(files, await readEach(outDir, files), ALLOWLIST, "built");
+    const scan = scanVendor(files, await readEach(outDir, files), allowlist, "built");
     return {
       tokens: scan.tokens,
       problems: [
@@ -176,12 +189,14 @@ export const frontendBaseline: Gate = {
         );
       }
     }
-    const source = await sourceProblems(ctx.root);
-    const built = await builtProblems(ctx);
+    const loaded = loadFrontendAllowlist(ctx.root);
+    if ("error" in loaded) return fail([loaded.error]);
+    const source = await sourceProblems(ctx, loaded.entries);
+    const built = await builtProblems(ctx, loaded.entries);
     problems.push(...source.problems, ...built.problems);
     if (problems.length > 0) return fail(problems);
     return pass(
-      `${TARGET} target/lib pinned, README carries both, all ${ALLOWLIST.length} allowlist entries fire on their own side; ${source.tokens} vendor token(s) in the source, ${built.tokens} in the bundle`,
+      `${TARGET} target/lib pinned, README carries both, all ${loaded.entries.length} allowlist entries fire on their own side; ${source.tokens} vendor token(s) in the source, ${built.tokens} in the bundle`,
     );
   },
 };

@@ -17,28 +17,27 @@ so the build order has one owner. Rationale, gate-by-gate reading rules and the 
 
 ```text
 .harness/
-  gate.ts                     runner: root, registry, dispatch, timing, exit code
-  gates/                      one module per gate; index.ts is the registry and groups
-  gates/self-test/            each gate's must-fail and must-pass cases
-  gates/testdata/             the pinned cask golden
-  lib/                        process, git walk, links, package and desktop plumbing
-  tools/                      Go (pathtypo, urllits) and Bun (cask, bench, keychain) tools
-  ux-allow.json               visual allowlist; empty, and an entry matching nothing fails
-  frontend-visual-allow.json  bench allowlist; empty, and an entry matching nothing fails
+  gate.ts          runner: root, registry, dispatch, --list, --json, timing, exit codes
+  gates/           gate modules; index.ts is the registry and CI groups
+  gates/self-test/ must-fail and must-pass gate fixtures
+  tests/           bun:test self-test suite (runner, units, core & desktop gate suites)
+  lib/             process, git walk, links, package and desktop plumbing
+  tools/           Go (pathtypo, urllits) and Bun (cask, bench, keychain) tools
+  waivers/         typed committed allowlists (stale entries fail closed)
 ```
 
 No package ships `.harness/`: packaging copies only enumerated product paths.
 
 ## Groups
 
-`bun run gate --group <name>` runs one CI job's share; no argument runs all 27 gates.
+`bun run gate [--group <name>] [--list] [--json]` runs one group or all 30 gates.
 
 | group | gates |
 |---|---|
-| `core` | typecheck through provider smoke and golden contract (1–23) |
-| `desktop` | desktop smoke, desktop UX (24–25) |
-| `package` | package smoke (26) |
-| `self-test` | harness self-test (27) |
+| `core` | typecheck, Go checks, EOL, lockfile hygiene, docs, secrets/gitleaks, smokes (1–26) |
+| `desktop` | desktop smoke, desktop UX (27–28) |
+| `package` | package smoke (29) |
+| `self-test` | harness self-test via `bun test ./.harness/tests` (30) |
 
 Every run first proves the workflow matrix is exactly `os` × `group` with no `include`/`exclude`,
 lists exactly the declared groups once each, and passes each cell's group through `GATE_GROUP`
@@ -46,9 +45,10 @@ lists exactly the declared groups once each, and passes each cell's group throug
 
 ## Statuses and exit codes
 
-`PASS`, `FAIL` and `SKIP` per gate; `GATE: PASS` or `GATE: FAIL` last, after a slowest-first timing
-table. Exit `0` when every selected gate passed, `1` when one failed or the invocation was refused
-(unknown group, extra argument), so a typo never looks green.
+`PASS`, `FAIL`, `SKIP`, and `BOUNDARY` per gate; `GATE: PASS`, `GATE: PASS (partial: …)` (optional
+skips only, with ≥1 executed gate), or `GATE: FAIL` last, after slowest-first timing. Required
+gates returning `SKIP`/`BOUNDARY` and zero-executed runs fail closed. Exit `0` pass, `1` check
+failure, `2` usage/setup error on stderr. `--json` emits `schema_version: 1`.
 
 ## Tools and platform limits
 

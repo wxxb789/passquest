@@ -11,7 +11,7 @@
  * promise (the paths are in the gate's detail line).
  */
 import { Database } from "bun:sqlite";
-import { existsSync, mkdirSync, readdirSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import path from "node:path";
 
 import { cleanEnv, dataRootFor, homeEnv, pageScript, parse, SKILL } from "../../lib/desktop-page.ts";
@@ -37,16 +37,10 @@ function attemptsAt(database: string): number | null {
 
 /** Every `passquest.sqlite` under a tree: the per-user file must be the only one. */
 function databasesUnder(dir: string): string[] {
-  const found: string[] = [];
-  const walk = (current: string): void => {
-    for (const entry of readdirSync(current, { withFileTypes: true })) {
-      const child = path.join(current, entry.name);
-      if (entry.isDirectory()) walk(child);
-      else if (entry.name === "passquest.sqlite") found.push(child);
-    }
-  };
-  if (existsSync(dir)) walk(dir);
-  return found;
+  if (!existsSync(dir)) return [];
+  return [...new Bun.Glob("**/passquest.sqlite").scanSync({ cwd: dir, dot: true })].map((rel) =>
+    path.join(dir, ...rel.split(/[\\/]/)),
+  );
 }
 
 interface CliHalf {

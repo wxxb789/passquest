@@ -1,7 +1,7 @@
 import { CONTENT_HEIGHT, CONTENT_WIDTH, SHOT_STATES } from "./bench-scripts.ts";
 import { field, numberField, stringField } from "./json.ts";
 
-export const VISUAL_ALLOWLIST = ".harness/frontend-visual-allow.json";
+export const VISUAL_ALLOWLIST = ".harness/waivers/frontend-visual-allow.json";
 
 export interface GuardReading {
   visibility: string;

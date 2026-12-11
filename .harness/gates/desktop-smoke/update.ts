@@ -10,7 +10,7 @@
  * running version itself, so a version bump cannot silently turn the
  * "already current" step into a "newer" one.
  */
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 
 import { pageScript } from "../../lib/desktop-page.ts";
@@ -107,19 +107,14 @@ interface ListingEntry {
 
 /** Every file under `dir` (recursive), with the name, size and mtime a check must not change. */
 function listingOf(dir: string): ListingEntry[] {
-  const out: ListingEntry[] = [];
-  const walk = (current: string) => {
-    for (const entry of readdirSync(current, { withFileTypes: true })) {
-      const full = path.join(current, entry.name);
-      if (entry.isDirectory()) walk(full);
-      else {
-        const stat = statSync(full);
-        out.push({ path: path.relative(dir, full).split(path.sep).join("/"), size: stat.size, mtimeMs: stat.mtimeMs });
-      }
-    }
-  };
-  if (existsSync(dir)) walk(dir);
-  return out.sort((a, b) => a.path.localeCompare(b.path));
+  if (!existsSync(dir)) return [];
+  return [...new Bun.Glob("**/*").scanSync({ cwd: dir, dot: true, onlyFiles: true })]
+    .map((rel) => {
+      const normalized = rel.replace(/\\/g, "/");
+      const stat = statSync(path.join(dir, ...normalized.split("/")));
+      return { path: normalized, size: stat.size, mtimeMs: stat.mtimeMs };
+    })
+    .sort((a, b) => a.path.localeCompare(b.path));
 }
 
 /** What changed between two listings, one phrase per file; empty when nothing did. */

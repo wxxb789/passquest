@@ -1,4 +1,4 @@
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync } from "node:fs";
 
 import { BASELINE, EXPECTED_NATIVE, EXPECTED_OCR, EXPECTED_PAGES, decodeUTF8, nonSpaceChars } from "../lib/baseline.ts";
 import { readEach, readText, resolve } from "../lib/repo.ts";
@@ -90,8 +90,12 @@ export const baseline: Gate = {
       if (page < 1 || page > EXPECTED_PAGES) problems.push(`manifest page ${page} is outside 1..${EXPECTED_PAGES}`);
     }
 
-    const pagesDir = resolve(ctx.root, `${BASELINE}/pages`);
-    const files = existsSync(pagesDir) ? readdirSync(pagesDir).filter((name) => /^page-\d+\.txt$/.test(name)) : [];
+    const tracked = await ctx.workingTreeFiles();
+    const pagesPrefix = `${BASELINE}/pages/`;
+    const files = tracked
+      .filter((file) => file.startsWith(pagesPrefix))
+      .map((file) => file.slice(pagesPrefix.length))
+      .filter((name) => /^page-\d+\.txt$/.test(name));
     if (files.length !== EXPECTED_PAGES) {
       problems.push(`page files = ${files.length}, want ${EXPECTED_PAGES}`);
     }
@@ -119,7 +123,7 @@ export const baseline: Gate = {
       problems.push(`${readme}: does not state that the text is unreviewed`);
     }
 
-    const fixtures = (await ctx.workingTreeFiles()).filter(
+    const fixtures = tracked.filter(
       (file) => file.endsWith("_test.go") || /(^|\/)testdata\//.test(file),
     );
     const fixtureContents = await readEach(ctx.root, fixtures);
