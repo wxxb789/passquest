@@ -9,11 +9,11 @@ on:
       - desktop/**
       - go.mod
       - go.sum
-      - harness/frontend-visual-allow.json
-      - harness/lib/**
-      - harness/tools/frontend-bench.ts
-      - harness/tools/frontend-bench-runtime.ts
-      - harness/tools/frontend-bench-smoke.ts
+      - .harness/frontend-visual-allow.json
+      - .harness/lib/**
+      - .harness/tools/frontend-bench.ts
+      - .harness/tools/frontend-bench-runtime.ts
+      - .harness/tools/frontend-bench-smoke.ts
       - internal/**
       - mise.toml
   workflow_dispatch:
@@ -196,7 +196,7 @@ jobs:
 
       # Seconds, not the two builds: a broken parser or verdict must fail before the benches run.
       - name: Check the tool's parsers and the noise decision
-        run: bun harness/tools/frontend-bench.ts --self-check
+        run: bun .harness/tools/frontend-bench.ts --self-check
 
       - name: Run the bench
         shell: bash
@@ -208,7 +208,7 @@ jobs:
           set -o pipefail
           branch=()
           if [ -n "$HEAD_REF" ]; then branch=(--branch "$HEAD_REF"); fi
-          bun harness/tools/frontend-bench.ts --a-root a --b-root . \
+          bun .harness/tools/frontend-bench.ts --a-root a --b-root . \
             --out "$RUNNER_TEMP/frontend-bench-record.json" \
             --shots "$RUNNER_TEMP/frontend-bench-shots" \
             --label "${{ matrix.os }} a=${{ steps.refs.outputs.a }} b=${{ steps.refs.outputs.b }}" \
@@ -258,7 +258,7 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Check the tool's parsers and the noise decision
-        run: bun harness/tools/frontend-bench.ts --self-check
+        run: bun .harness/tools/frontend-bench.ts --self-check
 
       # Beside the rooms line the smoke prints, for P5: what the GTK title buttons' layout comes
       # from. The runner has no GNOME session, so an unset key is GTK 3's own compiled default.
@@ -273,7 +273,7 @@ jobs:
         # rather than implied: a clamp would be reported as a page area that is not 1280x800.
         run: |
           set -o pipefail
-          dbus-run-session -- xvfb-run -a -s "-screen 0 1920x1080x24" bash -c 'echo -n ci | gnome-keyring-daemon --unlock --components=secrets && bun harness/tools/frontend-bench.ts --root . --smoke --out "$RUNNER_TEMP/frontend-bench-smoke.json" --shots "$RUNNER_TEMP/frontend-bench-smoke-shots" --label ubuntu-latest' 2>&1 | tee "$RUNNER_TEMP/frontend-bench-smoke.log"
+          dbus-run-session -- xvfb-run -a -s "-screen 0 1920x1080x24" bash -c 'echo -n ci | gnome-keyring-daemon --unlock --components=secrets && bun .harness/tools/frontend-bench.ts --root . --smoke --out "$RUNNER_TEMP/frontend-bench-smoke.json" --shots "$RUNNER_TEMP/frontend-bench-smoke-shots" --label ubuntu-latest' 2>&1 | tee "$RUNNER_TEMP/frontend-bench-smoke.log"
 
       - name: Upload the smoke record, the log and the shots
         if: ${{ always() }}

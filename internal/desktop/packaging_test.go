@@ -61,7 +61,7 @@ func TestPackagingIdentity(t *testing.T) {
 	// The supported floor is a product decision: mygo.json must declare 26.0.
 	// Why the Mach-O `minos` the Go 1.27 linker writes (13.0) does not lower it
 	// is with the check that enforces the plist: plistProblems in
-	// harness/gates/package-smoke/contents.ts.
+	// .harness/gates/package-smoke/contents.ts.
 	if config.MacOS.MinimumSystemVersion != "26.0" {
 		t.Errorf("mygo.json macos.minimumSystemVersion = %q, want 26.0, the supported floor", config.MacOS.MinimumSystemVersion)
 	}

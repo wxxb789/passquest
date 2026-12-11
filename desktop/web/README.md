@@ -27,7 +27,7 @@ renders the six states green in a visible WebKitGTK window (`frontend-bench-smok
 7 launches, `guards 6 checked, 0 failed`); P9's evidence record names every run behind these numbers.
 
 - **JavaScript level.** `desktop/web/tsconfig.json` holds the compiler half of the baseline; the
-  `frontend-baseline` gate (`harness/gates/frontend-baseline.ts`) pins these values:
+  `frontend-baseline` gate (`.harness/gates/frontend-baseline.ts`) pins these values:
 
   | tsconfig key | Value |
   |---|---|
@@ -130,4 +130,4 @@ src/api/client.ts   StudyApi = the generated `Study` client, called through wind
   localized title and next step (`components/failure.ts`); the core's message folds into a
   `[data-raw]` details line. Registry names and model ids carry `translate="no"`.
 - Each audited state marks its one primary action with `data-primary` (desktop-ux gate,
-  `harness/ux-allow.json`); after a route change focus lands on `#stage`, never on `<body>`.
+  `.harness/ux-allow.json`); after a route change focus lands on `#stage`, never on `<body>`.

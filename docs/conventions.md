@@ -30,7 +30,7 @@ Binding project conventions. Read this before writing code for any goal.
   and the ES2024 level it allows are written down in
   [`../desktop/web/README.md`](../desktop/web/README.md#engine-baseline) (Q-0019-01), and the
   `frontend-baseline` gate pins them.
-- **Bun + TypeScript** is the harness runtime (`harness/`, gate modules under `harness/gates/`), not
+- **Bun + TypeScript** is the harness runtime (`.harness/`, gate modules under `.harness/gates/`), not
   a product runtime. Chosen for one reason: the owner develops on Linux, macOS and Windows and the
   harness must run on all three without Git Bash or a system Python. The migration landed with goal
   0002; see [`decisions/D-0001-bun-typescript-harness.md`](decisions/D-0001-bun-typescript-harness.md).
@@ -75,8 +75,7 @@ docs/goals/             numbered contracts; docs/goals/archive/ after close
 docs/plans/             per-increment plans
 docs/evidence/          measured evidence records
 docs/decisions/         OPEN-QUESTIONS.md and durable decisions
-harness/                Bun/TypeScript gate runner, lib/ and one module per gate
-scripts/                gate.sh compatibility shim only
+.harness/               Bun/TypeScript gate runner, lib/ and one module per gate
 testdata/               small, independently authored fixtures only
 ```
 
@@ -84,7 +83,7 @@ testdata/               small, independently authored fixtures only
 layer; `internal/cli/` and `internal/workspace/` adapt that orchestration to the two delivery
 surfaces over one contract. They are the only layer-shaped packages in the tree; `internal/cmdline/`
 is the shell-quoting and command-builder package both adapters share. The local-only gate
-(`BOUNDARIES` in `harness/gates/local-only.ts`) enforces this layout over direct imports only:
+(`BOUNDARIES` in `.harness/gates/local-only.ts`) enforces this layout over direct imports only:
 `internal/study` may not import `internal/cli`, `internal/studio`, `internal/workspace` or
 `internal/desktop`; `internal/workspace` and `internal/desktop` may not import `internal/cli`;
 `internal/cli` may not import `internal/workspace`, `internal/desktop` or `internal/studio`; and
@@ -106,10 +105,10 @@ is the shell-quoting and command-builder package both adapters share. The local-
   one increment per branch. Agent runs do **not** commit or push — the operator does.
 - Every gate you report carries its real exit code. A gate you did not run is missing work.
 - New capability ⇒ new machine check in the same increment. New checks are TypeScript gate modules
-  under `harness/gates/` sharing `harness/lib/`, with an input that must fail — a case in
-  `harness/gates/self-test/<gate module>.cases.ts` listed in `brokenCases()` in
-  `harness/gates/self-test.ts` — never another `scripts/*.sh` or `scripts/*.py` one-off.
-  `bun run gate` is the single definition; `bash scripts/gate.sh` only execs it. See
+  under `.harness/gates/` sharing `.harness/lib/`, with an input that must fail — a case in
+  `.harness/gates/self-test/<gate module>.cases.ts` listed in `brokenCases()` in
+  `.harness/gates/self-test.ts` — never another `scripts/*.sh` or `scripts/*.py` one-off.
+  `bun run gate` is the single definition and there is no shell wrapper. See
   [`harness.md`](harness.md) and [`decisions/D-0001-bun-typescript-harness.md`](decisions/D-0001-bun-typescript-harness.md).
 
 ## Uncertainty protocol (binding)

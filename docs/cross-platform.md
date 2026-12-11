@@ -96,7 +96,7 @@ turns red.
 
 ## Packaging
 
-One sequence (`bun run package`, `harness/lib/package-build.ts`) builds every package: the frontend
+One sequence (`bun run package`, `.harness/lib/package-build.ts`) builds every package: the frontend
 bundle, the staged resources (`agent/*.mjs` — one self-contained bundle per host that imports a
 package, a byte-identical copy for every other host — a pinned Node runtime, the icon), then
 `go tool mygo build` from `mygo.json`.
@@ -114,7 +114,7 @@ package, a byte-identical copy for every other host — a pinned Node runtime, t
   cleared, so `brew install --cask wxxb789/tap/pass-quest` never meets Gatekeeper (the browser path
   still does; `docs/install.md`). MyGo's resources directory is the bundle's `Contents/Resources`,
   which is where the packaged app resolves `agent/` and the Node runtime.
-- **Linux** gets MyGo's binary plus a `harness/lib/appimage.ts` AppImage, built with a pinned
+- **Linux** gets MyGo's binary plus a `.harness/lib/appimage.ts` AppImage, built with a pinned
   `appimagetool` 1.9.1 and a pinned type2 runtime 20251108 (both SHA-256 checked; linux-x64 only). The
   AppDir is assembled in the OS temp directory so its modes are real: 0755 for directories and
   executables, 0644 otherwise. Where FUSE is absent the image runs from its own extraction

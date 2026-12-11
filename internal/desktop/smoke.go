@@ -32,7 +32,7 @@ const EnvContentSize = "PASSQUEST_DESKTOP_CONTENT_SIZE"
 
 // EnvShotDir (a scripted launch only) is where the page's own screenshot
 // calls write; without it no SmokeShot service is bound, so a normal launch
-// and a timing launch expose nothing new (harness/tools/frontend-bench.ts).
+// and a timing launch expose nothing new (.harness/tools/frontend-bench.ts).
 const EnvShotDir = "PASSQUEST_DESKTOP_SHOT_DIR"
 
 // smokeTimeout bounds the script; smokeLoadGrace is the extra time the page
@@ -205,7 +205,7 @@ func (h *smokeHook) bindShots(window func() *mygo.Window) {
 
 // bindWindow binds the title read-back for every scripted launch: the boot and
 // titlebar scenarios assert the window title without asking for a shot
-// directory (harness/gates/desktop-smoke).
+// directory (.harness/gates/desktop-smoke).
 func (h *smokeHook) bindWindow(window func() *mygo.Window) {
 	if h == nil {
 		return
@@ -214,7 +214,7 @@ func (h *smokeHook) bindWindow(window func() *mygo.Window) {
 }
 
 // windowService is the smoke hook's title read-back for the boot and titlebar
-// scenarios (harness/gates/desktop-smoke). On Windows it reads the OS title
+// scenarios (.harness/gates/desktop-smoke). On Windows it reads the OS title
 // through the window's HWND; macOS and Linux read MyGo's cached title
 // (smoke_title_windows.go / smoke_title_cached.go).
 type windowService struct {

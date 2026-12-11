@@ -4,24 +4,24 @@ on:
   pull_request:
     paths:
       - .github/workflows/keychain.yml
-      - harness/tools/keychain-experiment.ts
-      - harness/tools/keychain-experiment-logic.ts
-      - harness/tools/keychain-experiment-macos.ts
-      - harness/tools/keychain-experiment-self-check.ts
-      - harness/lib/appimage.ts
-      - harness/lib/desktop-page.ts
-      - harness/lib/desktop.ts
-      - harness/lib/go.ts
-      - harness/lib/hash.ts
-      - harness/lib/json.ts
-      - harness/lib/notices.ts
-      - harness/lib/package-agent.ts
-      - harness/lib/package-build.ts
-      - harness/lib/package-icon.ts
-      - harness/lib/package.ts
-      - harness/lib/process.ts
-      - harness/lib/repo.ts
-      - harness/lib/types.ts
+      - .harness/tools/keychain-experiment.ts
+      - .harness/tools/keychain-experiment-logic.ts
+      - .harness/tools/keychain-experiment-macos.ts
+      - .harness/tools/keychain-experiment-self-check.ts
+      - .harness/lib/appimage.ts
+      - .harness/lib/desktop-page.ts
+      - .harness/lib/desktop.ts
+      - .harness/lib/go.ts
+      - .harness/lib/hash.ts
+      - .harness/lib/json.ts
+      - .harness/lib/notices.ts
+      - .harness/lib/package-agent.ts
+      - .harness/lib/package-build.ts
+      - .harness/lib/package-icon.ts
+      - .harness/lib/package.ts
+      - .harness/lib/process.ts
+      - .harness/lib/repo.ts
+      - .harness/lib/types.ts
   workflow_dispatch:
     inputs:
       a-ref:
@@ -103,7 +103,7 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Check the tool's dump parser, guards and classifier
-        run: bun harness/tools/keychain-experiment.ts --self-check
+        run: bun .harness/tools/keychain-experiment.ts --self-check
 
       - name: Build B's package
         run: bun run package
@@ -173,7 +173,7 @@ jobs:
           PASSQUEST_KEYCHAIN_SELF_SIGNED_PASSWORD: ${{ steps.identity.outputs.password }}
         run: |
           set -euo pipefail
-          bun harness/tools/keychain-experiment.ts --a-root a --b-root . \
+          bun .harness/tools/keychain-experiment.ts --a-root a --b-root . \
             --out "$RUNNER_TEMP/keychain-record.json" --arms ${{ matrix.arm }} --keychain ${{ matrix.keychain }} \
             2>&1 | tee "$RUNNER_TEMP/keychain-experiment.log"
 
