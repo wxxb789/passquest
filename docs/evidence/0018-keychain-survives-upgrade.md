@@ -2,7 +2,8 @@
 
 Contract: [`../goals/0018-keychain-survives-upgrade.md`](../goals/0018-keychain-survives-upgrade.md).
 Plan: [`../plans/2026-11-22-0100-0018-keychain-survives-upgrade.md`](../plans/2026-11-22-0100-0018-keychain-survives-upgrade.md).
-Experiment: [`.github/workflows/keychain.yml`](../../.github/workflows/keychain.yml) and
+Experiment: `keychain.yml` (deleted from `.github/workflows/` in the 2026-12-11 Actions cleanup;
+restore it from git history) and
 [`harness/tools/keychain-experiment.ts`](../../.harness/tools/keychain-experiment.ts).
 Decisions: Q-0011-03, Q-0013-08, Q-0018-* in [`../decisions/OPEN-QUESTIONS.md`](../decisions/OPEN-QUESTIONS.md).
 

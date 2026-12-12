@@ -1,0 +1,12 @@
+# One weekly pull request carries every action bump, so the pins the workflows share move together
+# instead of arriving as one pull request per action.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    groups:
+      github-actions:
+        patterns:
+          - "*"

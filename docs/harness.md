@@ -119,11 +119,13 @@ yet; a skip that hides a real surface is a harness defect.
   cask template byte-for-byte offline; the workflow installs from the tap, verifies quarantine
   removal, app boot, `brew uninstall --zap` cleanup of bundle and `zap trash:` paths, and runs 3
   mutants (`postflight_steps`, `zap trash:`, `quit:`) proving each assertion catches removal.
-- **macOS Keychain upgrade experiment** (`.github/workflows/keychain.yml`,
-  `.harness/tools/keychain-experiment.ts`, goal 0018) is a tool and workflow, not a gate: it runs
-  `arm: [adhoc, self-signed]` × `keychain: [experiment, login]` on `macos-26` to observe upgrade
-  Keychain prompts. Goal 0018 is parked pending a Developer ID (Q-0018-02…04); `project` is omitted
-  from the matrix until signing secrets are configured and run via `workflow_dispatch`.
+- **macOS Keychain upgrade experiment** (`.harness/tools/keychain-experiment.ts`, goal 0018) is a
+  tool, not a gate: `arm: [adhoc, self-signed]` × `keychain: [experiment, login]` on `macos-26`
+  observes upgrade Keychain prompts. Its workflow (`keychain.yml`) was deleted in the 2026-12-11
+  Actions cleanup: four `macos-26` jobs fired on every pull request touching `.harness/lib/**` for a
+  parked goal (Q-0000-10), and a future run restores the file from git history. Goal 0018 stays
+  parked pending a Developer ID (Q-0018-02…04); `project` is omitted from the matrix until signing
+  secrets are configured.
 - `.github/workflows/gate.yml` checks out with `fetch-depth: 2` so `HEAD^1` is reachable for
   `golden-contract` in shallow CI clones (a depth-1 clone fails loudly rather than passing silently).
   On a multi-commit push to `main`, depth-2 checks only the tip commit; the pull-request run checked

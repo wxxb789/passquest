@@ -23,30 +23,14 @@ name: cask
 # tool refuse them).
 on:
   pull_request:
+    # The workflow's own inputs only: the template, the two tools, the module they share and the
+    # version/floor source. A wider `.harness/lib/**` glob fired the macOS install on harness-only
+    # pull requests; the offline `install-guide` gate renders the template on every pull request.
     paths:
       - .github/workflows/cask.yml
       - .github/homebrew-cask-template.rb
-      # The two cask tools and their repo-local import closure, read from the
-      # tools themselves: a change to any file they load must re-run this
-      # workflow, or a break in one of them would sit unnoticed until the next
-      # release.
       - .harness/lib/cask.ts
-      - .harness/lib/desktop.ts
-      - .harness/lib/desktop-page.ts
-      - .harness/lib/go.ts
-      - .harness/lib/hash.ts
-      - .harness/lib/json.ts
-      - .harness/lib/process.ts
-      - .harness/lib/repo.ts
-      - .harness/lib/types.ts
-      - .harness/lib/ux-page.ts
-      - .harness/lib/ux-titlebar.ts
-      - .harness/gates/desktop-smoke/boot.ts
-      - .harness/gates/desktop-smoke/scenario.ts
       - .harness/tools/cask-*.ts
-      # `cask-publish.ts` reads the pinned render for its dry-run byte
-      # comparison, so a change to it is a change to a file the tools load.
-      - .harness/gates/testdata/pass-quest-0.15.0.rb
       - mygo.json
   release:
     types: [published]
@@ -76,9 +60,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: 1.4.5
 
@@ -144,9 +128,9 @@ jobs:
       HOMEBREW_NO_AUTO_UPDATE: "1"
       HOMEBREW_NO_ENV_HINTS: "1"
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: 1.4.5
 
