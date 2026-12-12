@@ -3525,3 +3525,17 @@ Entry format:
 - Revisit when: bun stops writing the empty form, or a locked checksum disagrees with a runner's
   registry.
 
+### Q-0000-10 — Does the parked Keychain experiment keep its workflow?
+- Status: decided(default taken)
+- Context: the repository-wide GitHub Actions audit (2026-12-11) found `.github/workflows/keychain.yml`
+  — the parked goal 0018 experiment whose keep-and-dispatch default Q-0018-04 records — still firing
+  four `macos-26` jobs on every pull request that touches `.harness/lib/**` (40× Linux billing), while
+  its only remaining trigger repeated arms whose records are already pinned.
+- Options considered: (A) delete the workflow, keep the tool and its evidence; (B) keep it dispatchable
+  as Q-0018-04 decided; (C) keep only the `workflow_dispatch` trigger.
+- Default taken: (A). `.harness/tools/keychain-experiment.ts` and
+  `docs/evidence/0018-keychain-survives-upgrade.md` stay; the workflow is recoverable with
+  `git log -- .github/workflows/keychain.yml`. Reversal: restore it from that history, narrow its
+  `pull_request.paths` to the workflow and the tool, and re-run it by `workflow_dispatch`.
+- Revisit when: a Developer ID exists, or a macOS upgrade's Keychain prompt needs re-measuring.
+

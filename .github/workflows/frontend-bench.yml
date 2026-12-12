@@ -2,20 +2,12 @@ name: frontend-bench
 
 on:
   pull_request:
+    # The frontend the bench measures and the bench tools themselves. The previous list also watched
+    # the whole harness and Go trees, which fired two 60-minute runners on harness-only pull requests.
     paths:
       - .github/workflows/frontend-bench.yml
-      - agent/**
-      - cmd/**
       - desktop/**
-      - go.mod
-      - go.sum
-      - .harness/waivers/frontend-visual-allow.json
-      - .harness/lib/**
-      - .harness/tools/frontend-bench.ts
-      - .harness/tools/frontend-bench-runtime.ts
-      - .harness/tools/frontend-bench-smoke.ts
-      - internal/**
-      - mise.toml
+      - .harness/tools/frontend-bench*.ts
   workflow_dispatch:
     inputs:
       a-ref:
@@ -32,7 +24,8 @@ permissions:
 
 concurrency:
   group: frontend-bench-${{ github.ref }}
-  cancel-in-progress: false
+  # A newer pull-request run replaces the older one; a dispatch's record is never cut short.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # One job per OS, so a failure costs one platform's wall time and "Re-run failed jobs" repeats
@@ -79,13 +72,13 @@ jobs:
           echo "b=$b" >> "$GITHUB_OUTPUT"
 
       - name: Checkout B
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ steps.refs.outputs.b }}
           fetch-depth: 1
 
       - name: Checkout A
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ steps.refs.outputs.a }}
           path: a
@@ -96,7 +89,7 @@ jobs:
           go-version-file: go.mod
           cache: true
 
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: 1.4.5
 
@@ -217,7 +210,7 @@ jobs:
 
       - name: Upload the record, the log and the shots
         if: ${{ always() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: frontend-bench-${{ matrix.os }}
           path: |
@@ -234,7 +227,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
 
@@ -243,7 +236,7 @@ jobs:
           go-version-file: go.mod
           cache: true
 
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: 1.4.5
 
@@ -277,7 +270,7 @@ jobs:
 
       - name: Upload the smoke record, the log and the shots
         if: ${{ always() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: frontend-bench-ubuntu-smoke
           path: |
