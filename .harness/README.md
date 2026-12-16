@@ -30,14 +30,14 @@ No package ships `.harness/`: packaging copies only enumerated product paths.
 
 ## Groups
 
-`bun run gate [--group <name>] [--list] [--json]` runs one group or all 30 gates.
+`bun run gate [--group <name>] [--list] [--json]` runs one group or all 31 gates.
 
 | group | gates |
 |---|---|
-| `core` | typecheck, Go checks, EOL, lockfile hygiene, docs, secrets/gitleaks, smokes (1–26) |
-| `desktop` | desktop smoke, desktop UX (27–28) |
-| `package` | package smoke (29) |
-| `self-test` | harness self-test via `bun test ./.harness/tests` (30) |
+| `core` | typecheck, Go checks, EOL, lockfile hygiene, LOC guard, docs, secrets/gitleaks, smokes (1–27) |
+| `desktop` | desktop smoke, desktop UX (28–29) |
+| `package` | package smoke (30) |
+| `self-test` | harness self-test via `bun test ./.harness/tests` (31) |
 
 Every run first proves the workflow matrix is exactly `os` × `group` with no `include`/`exclude`,
 lists exactly the declared groups once each, and passes each cell's group through `GATE_GROUP`
