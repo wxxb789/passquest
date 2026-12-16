@@ -18,6 +18,7 @@ import { importSmoke } from "./import-smoke.ts";
 import { installGuide } from "./install-guide.ts";
 import { localOnly } from "./local-only.ts";
 import { lockfileHygiene } from "./lockfile-hygiene.ts";
+import { locGuard } from "./loc-guard.ts";
 import { noteSmoke } from "./note-smoke.ts";
 import { packageSmoke } from "./package-smoke.ts";
 import { portablePaths } from "./portable-paths.ts";
@@ -37,6 +38,7 @@ export const gates: Gate[] = [
   goTidy,
   eol,
   lockfileHygiene,
+  locGuard,
   docsLinks,
   installGuide,
   secrets,

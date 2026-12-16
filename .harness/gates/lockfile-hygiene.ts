@@ -10,6 +10,9 @@ const FORBIDDEN_PATTERNS: ReadonlyArray<{ label: string; pattern: RegExp }> = [
   { label: "corporate mirror URL (visualstudio.com)", pattern: /visualstudio\.com/i },
   { label: "corporate mirror URL (pkgs.dev.azure.com)", pattern: /pkgs\.dev\.azure\.com/i },
   { label: "corporate mirror URL (dev.azure.com)", pattern: /dev\.azure\.com/i },
+  { label: "corporate mirror URL (packagefeedproxy)", pattern: /packagefeedproxy/i },
+  { label: "corporate mirror URL (microsoft.io)", pattern: /microsoft\.io/i },
+  { label: "corporate mirror URL (ms-feed)", pattern: /ms-feed/i },
   { label: "deprecated SHA-1 integrity hash", pattern: /\bsha1-[A-Za-z0-9+/=]{20,}/ },
 ];
 
