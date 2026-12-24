@@ -3,8 +3,14 @@ import path from "node:path";
 
 import type { Gate } from "./types.ts";
 
-/** The runners every gate group must run on; the matrix is the cross-platform evidence. */
-export const ciRunners = ["ubuntu-latest", "macos-latest", "windows-latest"] as const;
+export const ciRunners = ["ubuntu-latest", "windows-latest"] as const;
+const releaseRunners = ["ubuntu-latest", "macos-latest", "windows-latest"] as const;
+const runnerMatrix = `\${{ inputs.run-macos && fromJSON('${JSON.stringify(releaseRunners)}') || fromJSON('${JSON.stringify(ciRunners)}') }}`;
+
+type GateWorkflow = {
+  on?: { workflow_call?: { inputs?: { "run-macos"?: { type?: unknown; default?: unknown } } } };
+  jobs?: { gate?: GateJob };
+};
 
 type GateJob = {
   env?: Record<string, unknown>;
@@ -15,8 +21,8 @@ type GateJob = {
 /**
  * The matrix `group` list of the `gate` job in the CI workflow, or a reason it cannot stand for every
  * group on every runner: the matrix must be exactly `os` × `group` (an `include` or `exclude` would
- * add or drop a cell unseen), list each runner in `ciRunners` once, and every step that runs the gate
- * must pass the cell's group through `GATE_GROUP`.
+ * add or drop a cell unseen), select the release runners only on reusable calls, and every step that
+ * runs the gate must pass the cell's group through `GATE_GROUP`.
  */
 export function workflowGroups(workflowPath: string): string[] | string {
   let document: unknown;
@@ -25,7 +31,8 @@ export function workflowGroups(workflowPath: string): string[] | string {
   } catch (error) {
     return `cannot read ${workflowPath}: ${error instanceof Error ? error.message : String(error)}`;
   }
-  const job = (document as { jobs?: { gate?: GateJob } } | null)?.jobs?.gate;
+  const workflow = document as GateWorkflow | null;
+  const job = workflow?.jobs?.gate;
   const matrix = job?.strategy?.matrix;
   const group = matrix?.group;
   if (!Array.isArray(group) || !group.every((name) => typeof name === "string")) {
@@ -35,9 +42,9 @@ export function workflowGroups(workflowPath: string): string[] | string {
   if (keys.join(",") !== "group,os") {
     return `${workflowPath} jobs.gate.strategy.matrix must hold exactly os and group; it holds ${keys.join(", ")}`;
   }
-  const os = matrix!.os;
-  if (!Array.isArray(os) || os.length !== ciRunners.length || !ciRunners.every((runner) => os.includes(runner))) {
-    return `${workflowPath} jobs.gate.strategy.matrix.os must list ${ciRunners.join(", ")} once each; it lists ${JSON.stringify(os)}`;
+  const runMacOs = workflow?.on?.workflow_call?.inputs?.["run-macos"];
+  if (matrix!.os !== runnerMatrix || runMacOs?.type !== "boolean" || runMacOs.default !== true) {
+    return `${workflowPath} must use CI runners ${ciRunners.join(", ")} and release runners ${releaseRunners.join(", ")} via the workflow_call run-macos input defaulting to true`;
   }
   if (job?.env?.GATE_GROUP !== "${{ matrix.group }}") {
     return `${workflowPath} jobs.gate.env.GATE_GROUP must be \${{ matrix.group }}`;

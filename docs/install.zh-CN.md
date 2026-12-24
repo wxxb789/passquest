@@ -158,34 +158,34 @@ CI 自己就是这样运行 AppImage 的，从不使用 FUSE 挂载。
 
 ## CI 证明了什么，什么还没有测过
 
-CI（[`.github/workflows/gate.yml`](../.github/workflows/gate.yml)）每个操作系统跑一次 `package` 任务：
-`gate (windows-latest, package)`、`gate (macos-latest, package)` 和 `gate (ubuntu-latest, package)`。
+CI（[`.github/workflows/gate.yml`](../.github/workflows/gate.yml)）运行 `gate (windows-latest, package)` 和
+`gate (ubuntu-latest, package)`。版本 tag 的发布流程还会运行 `gate (macos-latest, package)` 来构建和冒烟测试 macOS 安装包。
 每个任务从仓库构建该操作系统的安装包，安装或挂载它（Windows 用 NSIS `/S`，macOS 挂载 `.dmg` 并用 `ditto` 把 `.app` 拷出来，Linux 就地运行 AppImage），然后在 `PATH` 中没有 `go`、`bun` 和 `node`（已断言）的情况下启动已安装的应用，并驱动学习闭环、agent 功能——包括一个由已安装应用在自带的运行时和 host 上独立完成的学习简报——Anki、前向升级、密钥用例和运行时损坏用例（`package smoke` 门禁，用例为 `contents, layout, study, cli-runtime, agents, brief, brief-responses, anki, upgrade, credential, broken`）。模型路径在两种端点格式上都有验证：以 `/chat/completions` 结尾和以 `/responses` 结尾的端点都会被驱动，线格式只由路径决定（tutor smoke、provider smoke、agent smoke 的四轮通过和 package smoke 的 `brief-responses` 用例）。macOS 任务还会检查所构建 `.app` 的 `Info.plist` 最低版本：安装包声明 macOS 26。每次运行都把安装包保留为 `package-windows-latest`、`package-macos-latest` 或 `package-ubuntu-latest` 工件，保存 7 天。在版本 tag 上的运行会把这些工件交给发布流程，只有负责人审阅草稿后才会发布（[发布流程](release.md)）。
 
-Homebrew 路径有自己的工作流（[`.github/workflows/cask.yml`](../.github/workflows/cask.yml)）：
-在 macOS 运行器上它从 tap 安装已发布的版本（`brew install --cask wxxb789/tap/pass-quest`），
+Homebrew 路径有自己的工作流（[`.github/workflows/cask.yml`](../.github/workflows/cask.yml)）。安装任务已暂时停用；启用时，
+它在 macOS 运行器上从 tap 安装已发布的版本（`brew install --cask wxxb789/tap/pass-quest`），
 断言 `xattr -p com.apple.quarantine` 在已安装的应用和它内部的一个文件上都找不到隔离属性，
 通过冒烟钩子启动已安装的应用，然后执行 `brew uninstall --zap --cask wxxb789/tap/pass-quest`，断言应用已退出、
 应用包已删除，并且该 cask 的 `zap trash:` 列出的每个路径都已删除：数据目录，以及 `~/Library`
 下该应用的 WebKit 数据与缓存目录。发布一个版本会自动更新 tap 里的版本号和 SHA-256，无需手工步骤。
-改动 cask 模板或其工具的 pull request 会跑同一个工作流：`update` 任务渲染发布版本并核对摘要，
-但不推送；`install` 任务是真安装，不是 dry run——不过在安装之前，它要求 tap 里的文件与仓库内
+改动 cask 渲染输入的 pull request 会运行 `update` 任务，渲染发布版本并核对摘要，但不推送。
+`install` 任务启用时是真安装，不是 dry run——不过在安装之前，它要求 tap 里的文件与仓库内
 模板的渲染逐字节一致，因此尚未同步到 tap 的模板改动会让任务在此失败，不会去安装别的文件。
 三个变异（mutant）运行则依次把该 cask 删掉 `postflight_steps`、`zap trash:` 和 `quit:` 之一后写进
 运行器上新建的临时 tap（`brew tap-new --no-git`），按名字安装，并要求对应的断言发现每一次删除。
 
 只有下面这些目标被声明为受支持：
 
-| 平台 | CI 任务 | 构建并通过冒烟测试的安装包 |
+| 平台 | 门禁任务 | 构建并通过冒烟测试的安装包 |
 |---|---|---|
 | Windows x64 | `gate (windows-latest, package)` | `pass-quest-setup-*-amd64.exe` |
-| macOS Apple 芯片（arm64） | `gate (macos-latest, package)` | `pass-quest-*-arm64.dmg` |
+| macOS Apple 芯片（arm64） | `gate (macos-latest, package)`（仅发布时） | `pass-quest-*-arm64.dmg` |
 | Linux x86_64 | `gate (ubuntu-latest, package)` | `Pass_Quest-*-x86_64.AppImage` |
 
 以下内容没有测试，因此也不作声明：
 
 - **其他架构。** Windows arm64、macOS x86_64（Intel）和 Linux arm64：不构建也不运行任何安装包。
-- **macOS 27。** 没有 GitHub 托管的运行器提供它，所以本指南按 Apple 自己列出的版本记录这两个大版本，而 CI 只证明 macOS 26。
+- **macOS 27。** 没有 GitHub 托管的运行器提供它，所以本指南按 Apple 自己列出的版本记录这两个大版本，而发布门禁只证明 macOS 26。
 - **代码签名与公证。** 都没有。上面的 SmartScreen 和 Gatekeeper 步骤是学习者手动越过警告的方式，CI 也无法触发 Gatekeeper 提示：在运行器上构建的 `.dmg` 不带隔离属性。
 - **Linux 上的 FUSE 与显示服务器。** CI 只用解包运行（`APPIMAGE_EXTRACT_AND_RUN=1`）跑 AppImage，直接 FUSE 挂载没有覆盖；冒烟测试在 xvfb（X11）下运行，Wayland 特有的行为也没有覆盖。
 - **Anki 与 AnkiConnect。** 不在包内。能连上 AnkiConnect 端点时报告存在，否则报告不存在；没有它学习功能照常可用。

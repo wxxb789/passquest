@@ -281,7 +281,9 @@ export function gateGroupProblem(gates: readonly Gate[], groups: Record<string, 
   const text = readFileSync(real, "utf8");
   const broken: [string, string][] = [
     ["an exclude", text.replace(/\n(\s+)group: \[([^\]]*)\]\n/, "\n$1group: [$2]\n$1exclude: [{ os: windows-latest, group: desktop }]\n")],
-    ["a missing runner", text.replace(", windows-latest]", "]")],
+    ["a missing CI runner", text.replace('["ubuntu-latest","windows-latest"]', '["ubuntu-latest"]')],
+    ["a missing release runner", text.replace(',"macos-latest"', "")],
+    ["a disabled release input", text.replace("default: true", "default: false")],
     ["a gate step without its group", text.replace('bun run gate --group "$GATE_GROUP"', "bun run gate")],
   ];
   const dir = mkdtempSync(path.join(tmpdir(), "passquest-gate-groups-"));

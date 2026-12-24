@@ -141,9 +141,9 @@ package, a byte-identical copy for every other host — a pinned Node runtime, t
 - The packaged app's per-user data directory is refused when it lands inside the app's own files (its
   executable or resources directory, `internal/desktop/paths.go`); a binary placed in the user's home
   or one of its ancestors is a loose file, not an install, and is not refused.
-- CI builds and smoke-installs one package per runner (`package-smoke`, group `package`), so the
-  runner's architecture is the package's: `windows-latest` and `ubuntu-latest` are x64, and
-  `macos-latest` is arm64.
+- CI builds and smoke-installs one package per runner (`package-smoke`, group `package`):
+  `windows-latest` and `ubuntu-latest` are x64. Tagged releases also run the group on the arm64
+  `macos-latest` runner.
 
 ## Tests
 
