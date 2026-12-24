@@ -1,10 +1,10 @@
 name: cask
 
-# Keeps the Homebrew tap's cask in step with the published releases and proves
-# the install on macOS (goal 0017). `.harness/tools/cask-publish.ts` renders
-# `.github/homebrew-cask-template.rb` with the release's own SHA-256 and, only
+# Keeps the Homebrew tap's cask in step with published releases (goal 0017).
+# `.harness/tools/cask-publish.ts` renders `.github/homebrew-cask-template.rb`
+# with the release's own SHA-256 and, only
 # on the push path, commits `Casks/pass-quest.rb` to wxxb789/homebrew-tap with
-# the HOMEBREW_TAP_DEPLOY_KEY secret. `.harness/tools/cask-install.ts` then
+# the HOMEBREW_TAP_DEPLOY_KEY secret. When enabled, `.harness/tools/cask-install.ts`
 # installs that cask from the tap on a macOS runner and asserts it: no
 # quarantine flag, the app boots through the smoke hook, uninstall quits the
 # running app, --zap removes the bundle and every path the cask's zap trash:
@@ -15,22 +15,21 @@ name: cask
 #
 # `workflow_dispatch` can start only a workflow whose file is on the default
 # branch (GitHub registers a dispatchable workflow from the default branch), so
-# a pull request touching the files below runs both jobs pre-merge: the v0.15.0
-# dry run (never pushes, never reads the secret) and the tap install. After the
-# merge, `gh workflow run cask.yml -f tag=... -f push=...` repeats it by hand.
+# a pull request touching the files below runs the v0.15.0 dry run pre-merge
+# (never pushes, never reads the secret). After the merge,
+# `gh workflow run cask.yml -f tag=... -f push=...` repeats it by hand.
 # A published release runs it on its own; a draft or pre-release changes
 # nothing (the event does not fire for drafts, and both the job guard and the
 # tool refuse them).
 on:
   pull_request:
-    # The workflow's own inputs only: the template, the two tools, the module they share and the
-    # version/floor source. A wider `.harness/lib/**` glob fired the macOS install on harness-only
-    # pull requests; the offline `install-guide` gate renders the template on every pull request.
+    # The cask render's own inputs only. The offline `install-guide` gate renders the template on
+    # every pull request.
     paths:
       - .github/workflows/cask.yml
       - .github/homebrew-cask-template.rb
       - .harness/lib/cask.ts
-      - .harness/tools/cask-*.ts
+      - .harness/tools/cask-publish.ts
       - mygo.json
   release:
     types: [published]
@@ -118,7 +117,8 @@ jobs:
   install:
     name: install from the tap (macOS)
     needs: update
-    if: ${{ github.event_name != 'release' || (!github.event.release.draft && !github.event.release.prerelease) }}
+    # macOS CI disabled 2026-12-24: GitHub-hosted macOS runner capacity; restore by reverting this line.
+    if: false
     # `macos-26` is the floor the cask declares (`depends_on macos: :tahoe`,
     # goal 0017) and the tool asserts `sw_vers` as its first check, so a runner
     # below the floor says so instead of failing the install like a broken cask.

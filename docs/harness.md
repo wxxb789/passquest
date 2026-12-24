@@ -30,7 +30,8 @@ Decision and rationale:
 [`decisions/D-0001-bun-typescript-harness.md`](decisions/D-0001-bun-typescript-harness.md).
 
 CI (`.github/workflows/gate.yml`) runs `bun install --frozen-lockfile` and then
-`bun run gate --group <group>` as one job per OS (`ubuntu-latest`, `macos-latest`, `windows-latest`)
+`bun run gate --group <group>` as one job per OS (`ubuntu-latest` and `windows-latest` for CI,
+also `macos-latest` when called by `release.yml`)
 and gate group: `core` (gates 1–26), `desktop` (27–28), `package` (29) and `self-test` (30), with
 fail-fast off. With no argument, `bun run gate` runs all 30 gates in order. Every `bun run gate`,
 with or without `--group`, refuses to run unless the workflow matrix is exactly `os` × `group` with
@@ -96,12 +97,12 @@ yet; a skip that hides a real surface is a harness defect.
 
 ## What CI proves and what it does not
 
-- CI runs `bun run gate --group <group>` for each of the four groups on Linux, macOS and Windows;
-  together the groups are the full gate. Platform-specific packaging, WebView or Anki behaviour still
+- CI runs the full gate, split into four groups, on Linux and Windows. Tagged releases still run
+  all four groups on macOS as well. Platform-specific packaging, WebView or Anki behaviour still
   needs its own runtime evidence; the matrix is not a desktop-app test.
 - **Frontend bench** (`.github/workflows/frontend-bench.yml`, `.harness/tools/frontend-bench.ts`) is
-  a tool and workflow, not a gate (Q-0019-02): it measures base A vs. head B on `windows-latest` and
-  `macos-26` (alternating 2 warm-ups + 9 launches per build per metric in visible 1280×800 windows,
+  a tool and workflow, not a gate (Q-0019-02): it measures base A vs. head B on `windows-latest`
+  (alternating 2 warm-ups + 9 launches per build per metric in visible 1280×800 windows,
   recording user agent and visibility guard) against a noise floor of
   `max(5 ms, 5 % of base median, larger control-pair IQR)` (or `max(5 %, 5 ms)` without a control
   pair). If the same-build control pair reads worse, or a warm-up or measured launch returns fewer
@@ -114,9 +115,10 @@ yet; a skip that hides a real surface is a harness defect.
   `report`) with `--mygo-titlebar-*` / `:root[data-titlebar]` metadata and OS/branch-scoped
   `.harness/waivers/frontend-visual-allow.json` filtering (Q-0022-06). Linux runs `--smoke` (renders the 7
   states, records `readyMs`, compares nothing); `--self-check` validates parsers before builds.
-- **Homebrew cask** (`.github/workflows/cask.yml`) is a workflow, not a gate, because it requires a
-  macOS runner, network access, and a published release. `install-guide` (gate 8) pins the rendered
-  cask template byte-for-byte offline; the workflow installs from the tap, verifies quarantine
+  The macOS bench leg is temporarily disabled.
+- **Homebrew cask** (`.github/workflows/cask.yml`) renders or updates the tap from a published
+  release. `install-guide` (gate 8) pins the rendered cask template byte-for-byte offline. The
+  temporarily disabled macOS job installs from the tap, verifies quarantine
   removal, app boot, `brew uninstall --zap` cleanup of bundle and `zap trash:` paths, and runs 3
   mutants (`postflight_steps`, `zap trash:`, `quit:`) proving each assertion catches removal.
 - **macOS Keychain upgrade experiment** (`.harness/tools/keychain-experiment.ts`, goal 0018) is a

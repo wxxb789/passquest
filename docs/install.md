@@ -259,8 +259,9 @@ request cannot reach GitHub — offline, rate-limited, or a network that require
 
 ## What CI proves, and what is untested
 
-CI ([`.github/workflows/gate.yml`](../.github/workflows/gate.yml)) runs the `package` job once per OS:
-`gate (windows-latest, package)`, `gate (macos-latest, package)` and `gate (ubuntu-latest, package)`.
+CI ([`.github/workflows/gate.yml`](../.github/workflows/gate.yml)) runs
+`gate (windows-latest, package)` and `gate (ubuntu-latest, package)`. Tagged releases also run
+`gate (macos-latest, package)` to build and smoke-test the macOS package.
 Each job builds that OS's package from the repository, installs or attaches it (NSIS `/S`, the `.dmg`
 mounted and the `.app` copied out with `ditto`, the AppImage run in place), launches the installed app
 with `go`, `bun` and `node` absent from `PATH` (asserted), and drives the study loop, the agent
@@ -276,16 +277,17 @@ passes and the package smoke's `brief-responses` case). The macOS job also check
 run on a version tag hands these same artifacts to the release workflow, which publishes them only
 after the owner reviews the draft ([Releasing](release.md)).
 
-The Homebrew path has its own workflow ([`.github/workflows/cask.yml`](../.github/workflows/cask.yml)):
-on a macOS runner it installs the published release **from the tap** (`brew install --cask
+The Homebrew path has its own workflow ([`.github/workflows/cask.yml`](../.github/workflows/cask.yml)).
+Its install job is temporarily disabled. When enabled, it installs the published release
+**from the tap** (`brew install --cask
 wxxb789/tap/pass-quest`), asserts `xattr -p com.apple.quarantine` finds no quarantine flag on the
 installed app and on a nested file, launches the installed app through the smoke hook, then runs
 `brew uninstall --zap --cask wxxb789/tap/pass-quest` and asserts the app quit, the bundle is gone,
 and every path the cask's `zap trash:` names is gone: the data directory and the app's WebKit data
 and cache folders under `~/Library`. Publishing a release updates the tap's version and SHA-256 with
-no manual step. A pull request that touches the cask template or its tools runs the same workflow:
-the `update` job renders the release and cross-checks its digest without pushing, and the `install`
-job is a real install, not a dry run — but before installing, it requires the tap's file to equal a
+no manual step. A pull request that touches the cask render's inputs runs `update`, which renders
+the release and cross-checks its digest without pushing. When enabled, the `install` job is a real
+install, not a dry run — but before installing, it requires the tap's file to equal a
 fresh render of the tree's template, so a template edit that has not reached the tap fails the job
 there instead of installing anything. Three mutant runs write that cask with `postflight_steps`,
 `zap trash:` and `quit:` removed in turn into a scratch tap the runner creates
@@ -294,10 +296,10 @@ removal.
 
 Only these targets are claimed as supported:
 
-| Platform | CI job | Package built and smoke-tested |
+| Platform | Gate job | Package built and smoke-tested |
 |---|---|---|
 | Windows x64 | `gate (windows-latest, package)` | `pass-quest-setup-*-amd64.exe` |
-| macOS Apple silicon (arm64) | `gate (macos-latest, package)` | `pass-quest-*-arm64.dmg` |
+| macOS Apple silicon (arm64) | `gate (macos-latest, package)` (releases only) | `pass-quest-*-arm64.dmg` |
 | Linux x86_64 | `gate (ubuntu-latest, package)` | `Pass_Quest-*-x86_64.AppImage` |
 
 Untested, and therefore not claimed:
@@ -305,7 +307,7 @@ Untested, and therefore not claimed:
 - **Other architectures.** Windows arm64, macOS x86_64 (Intel) and Linux arm64: no package is built
   or run.
 - **macOS 27.** No GitHub-hosted runner provides it, so the guide documents the pair from Apple's
-  own list while CI proves macOS 26 only.
+  own list while the release gate proves macOS 26 only.
 - **Code signing and notarization.** None. The SmartScreen and Gatekeeper paths above are the
   learner's manual way past the warning, and CI cannot exercise the Gatekeeper prompt: a `.dmg` built
   on the runner carries no quarantine attribute.

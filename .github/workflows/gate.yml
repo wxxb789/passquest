@@ -9,6 +9,11 @@ on:
   workflow_dispatch:
   # release.yml runs the whole gate on a tagged commit before it drafts a release.
   workflow_call:
+    inputs:
+      run-macos:
+        description: Include the macOS gate and package required by the release caller
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -28,7 +33,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # macOS CI disabled 2026-12-24: GitHub-hosted macOS runner capacity; restore by reverting this line.
+        os: ${{ inputs.run-macos && fromJSON('["ubuntu-latest","macos-latest","windows-latest"]') || fromJSON('["ubuntu-latest","windows-latest"]') }}
         group: [core, desktop, package, self-test]
     runs-on: ${{ matrix.os }}
     # The package job builds, installs and drives a real package, which takes

@@ -35,16 +35,16 @@ Pushing a version tag builds a release; publishing it is the owner's decision. T
    `.dmg` and `SHA256SUMS.txt`, requires the digest it computes to equal the release's own line,
    renders [`.github/homebrew-cask-template.rb`](../.github/homebrew-cask-template.rb) with those
    values and commits `Casks/pass-quest.rb` to the tap `wxxb789/homebrew-tap` with the deploy key in
-   the `HOMEBREW_TAP_DEPLOY_KEY` Actions secret. A macOS job then installs the cask from the tap,
-   asserts the quarantine flag is gone, launches the installed app, and asserts
+   the `HOMEBREW_TAP_DEPLOY_KEY` Actions secret. The temporarily disabled macOS job installs the
+   cask from the tap, asserts the quarantine flag is gone, launches the installed app, and asserts
    `brew uninstall --zap` quits the app and removes the bundle and the data directory; three mutant
    runs prove the quarantine clearing, the `zap trash:` removal and the quit are caught, each
    installing its derived cask by name from a scratch tap the runner creates
    (`brew tap-new --no-git`), because current Homebrew refuses to install a cask from a path. No
-   manual step is involved. A pull
-   request that touches the template or the cask tools runs the same workflow: the `update` job
-   renders the release without pushing, and the `install` job is a real install — it first requires
-   the tap's file to equal a fresh render of the tree's template, so a template edit the tap has not
+   manual step is involved in updating the tap. A pull request that touches the cask render's
+   inputs runs `update`, which renders the release without pushing. When enabled, the `install`
+   job is a real install — it first requires the tap's file to equal a fresh render of the tree's
+   template, so a template edit the tap has not
    received fails the job there instead of installing anything. After
    the merge `gh workflow run cask.yml -f tag=v0.16.0 -f push=false` repeats it by hand.
 
