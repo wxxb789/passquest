@@ -3,6 +3,10 @@
 Pushing a version tag builds a release; publishing it is the owner's decision. The workflow is
 [`.github/workflows/release.yml`](../.github/workflows/release.yml).
 
+Every release, tag and publish needs the owner's explicit confirmation at the time. No standing
+permission exists, and completing a goal does not authorize a release
+([Q-0000-06](decisions/OPEN-QUESTIONS.md)).
+
 ## Steps
 
 1. Set the new version in `mygo.json` and in `update.Version` (`internal/update/update.go`). A Go
